@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C: иерархия карты</title>
+<style>
+:root { color-scheme: light; --bg:#fff; --surface:#f7f7f7; --text:#141414; --muted:#565656; --border:#d4d4d4; --node:#111; --edge:#848484; --off:#b0b0b0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { color-scheme: dark; --bg:#0a0a0a; --surface:#141414; --text:#ededed; --muted:#a3a3a3; --border:#2e2e2e; --node:#fff; --edge:#6e6e6e; --off:#4a4a4a; } }
+:root[data-theme='dark'] { color-scheme: dark; --bg:#0a0a0a; --surface:#141414; --text:#ededed; --muted:#a3a3a3; --border:#2e2e2e; --node:#fff; --edge:#6e6e6e; --off:#4a4a4a; }
+* { box-sizing: border-box; }
+body { margin:0; height:100vh; overflow:hidden; background:var(--bg); color:var(--text); font:14px/1.5 'IBM Plex Sans', system-ui, sans-serif; display:grid; grid-template:auto 1fr / 280px 1fr; grid-template-areas:'bar bar' 'list map'; }
+header { grid-area:bar; display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--border); }
+header b { margin-inline-end:8px; }
+button { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--border); padding:4px 12px; cursor:pointer; }
+button[aria-pressed='true'] { background:var(--node); color:var(--bg); border-color:var(--node); }
+button:focus-visible { outline:2px solid var(--node); outline-offset:2px; }
+.seg { display:flex; } .seg button + button { border-inline-start:0; }
+[hidden] { display:none !important; }
+aside { grid-area:list; overflow:auto; border-inline-end:1px solid var(--border); padding:12px 8px; }
+aside ul { list-style:none; margin:0; padding:0; } aside ul ul { padding-inline-start:14px; }
+aside button { border:0; padding:2px 6px; background:none; text-align:start; }
+aside button.here { font-weight:700; text-decoration:underline; }
+aside small { color:var(--muted); }
+main { grid-area:map; position:relative; min-height:0; }
+canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+#crumbs { position:absolute; inset-block-start:10px; inset-inline-start:14px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+#crumbs button { border:0; background:none; padding:2px 4px; text-decoration:underline; }
+#crumbs span { color:var(--muted); }
+#status { position:absolute; inset-block-end:8px; inset-inline-start:14px; color:var(--muted); font-family:'IBM Plex Mono', ui-monospace, monospace; font-size:12px; pointer-events:none; }
+#card { position:absolute; inset-block-end:36px; inset-inline-end:14px; width:min(320px, calc(100% - 28px)); background:var(--surface); border:1px solid var(--border); padding:14px; }
+#card h2 { font-size:16px; margin:0 0 6px; } #card p { margin:6px 0; color:var(--muted); }
+@media (max-width:719px) { body { grid-template:auto 1fr 35% / 1fr; grid-template-areas:'bar' 'map' 'list'; } aside { border-inline-end:0; border-block-start:1px solid var(--border); } }
+</style>
+</head>
+<body>
+<header>
+  <b>C: иерархия</b>
+  <div class="seg" role="group" aria-label="Вид"><button data-v="tree">Разделы</button><button data-v="all">Все статьи</button></div>
+  <div class="seg" role="group" aria-label="Как открывать раздел" id="modes"><button data-m="drill">Влёт внутрь</button><button data-m="open">Раскрытие на месте</button></div>
+  <button id="caps">Подписи разделов</button>
+  <button id="theme">Тема</button>
+</header>
+<aside><nav aria-label="Темы" id="list"></nav></aside>
+<main>
+  <canvas id="c" aria-hidden="true"></canvas>
+  <div id="crumbs"></div>
+  <div id="status"></div>
+  <div id="card" hidden></div>
+</main>
+<script>
+// Throwaway prototype: the content is made up to look like the site a year from now.
+const TREE = ['', 'Знания', [
+  ['math', 'Математика', [
+    ['derivative', 'Производная'],
+    ['statistics', 'Статистика', [
+      ['probability', 'Вероятность', [
+        ['random-variable', 'Случайная величина'], ['moments', 'Моменты'],
+        ['distributions', 'Распределения', [
+          ['normal', 'Нормальное'], ['binomial', 'Биномиальное'], ['poisson', 'Пуассона'], ['exponential', 'Экспоненциальное'], ['student', 'Стьюдента']]],
+        ['lln', 'Закон больших чисел'], ['clt', 'ЦПТ']]],
+      ['estimation', 'Оценивание', [
+        ['estimators', 'Свойства оценок'], ['moments-method', 'Метод моментов'], ['mle', 'Правдоподобие'],
+        ['fisher', 'Информация Фишера'], ['ci', 'Доверительный интервал'], ['bootstrap', 'Бутстреп']]],
+      ['testing', 'Гипотезы и A/B', [
+        ['hypotheses', 'Гипотезы и ошибки'], ['p-value', 'p-value'], ['power', 'Мощность и MDE'], ['t-test', 't-тест'],
+        ['nonparametric', 'Непараметрические'], ['multiple', 'Множественные проверки'], ['aa', 'A/A и сплитование'], ['ratio', 'Ratio-метрики']]],
+      ['relations', 'Зависимости', [
+        ['joint', 'Совместные распределения'], ['correlation', 'Корреляция'], ['causality', 'Причинность'], ['regression', 'Регрессия']]],
+      ['information', 'Теория информации', [
+        ['entropy', 'Энтропия'], ['kl', 'KL-дивергенция'], ['mutual', 'Взаимная информация']]]]]]],
+  ['ml', 'Машинное обучение', [['rag', 'RAG'], ['prompt-injection', 'Prompt injection']]],
+  ['networks', 'Сети', [['xray', 'Xray'], ['amneziawg', 'AmneziaWG']]],
+  ['history', 'История'],
+]];
+// Cross links only ([[wikilinks]]); parent links come from TREE.
+const LINKS = `random-variable:moments moments:lln lln:clt normal:clt binomial:normal binomial:poisson exponential:poisson student:t-test
+ clt:ci estimators:lln moments-method:moments mle:estimators fisher:mle fisher:estimators ci:bootstrap ci:student ci:hypotheses
+ hypotheses:p-value p-value:power power:ci t-test:p-value nonparametric:t-test multiple:p-value aa:multiple aa:hypotheses ratio:bootstrap ratio:power
+ joint:random-variable correlation:joint causality:correlation regression:correlation regression:mle
+ entropy:random-variable kl:entropy mutual:kl mutual:correlation kl:mle kl:fisher
+ derivative:mle derivative:ml derivative:history regression:ml kl:ml prompt-injection:rag prompt-injection:networks`
+  .trim().split(/\s+/).map((s) => s.split(':'));
+
+const N = new Map();
+(function walk([id, title, kids], parent, depth) {
+  N.set(id, { id, title, parent, depth, kids: (kids || []).map((k) => k[0]) });
+  (kids || []).forEach((k) => walk(k, id, depth + 1));
+})(TREE, null, 0);
+const isGroup = (id) => N.get(id).kids.length > 0;
+const up = (id) => { const a = []; for (let p = id; p !== null; p = N.get(p).parent) a.push(p); return a; };
+const leaves = (id) => (isGroup(id) ? N.get(id).kids.flatMap(leaves) : [id]);
+const hash01 = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h / 4294967295; };
+
+// ---- state lives in the address, so Back works
+let S = { v: 'tree', m: 'drill', f: '', e: new Set(), card: null, caps: true };
+const toHash = () => '#' + new URLSearchParams({ v: S.v, m: S.m, f: S.f, e: [...S.e].join('.') });
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  S.v = q.get('v') === 'all' ? 'all' : 'tree';
+  S.m = q.get('m') === 'open' ? 'open' : 'drill';
+  S.f = N.has(q.get('f')) ? q.get('f') : '';
+  S.e = new Set((q.get('e') || '').split('.').filter((id) => id && N.has(id)));
+}
+function go(change) {
+  Object.assign(S, { card: null }, change);
+  if (location.hash !== toHash()) history.pushState(null, '', toHash());
+  update();
+}
+addEventListener('popstate', () => { readHash(); S.card = null; update(); });
+
+// ---- what is visible in this state
+function frontier(id) {
+  return N.get(id).kids.flatMap((k) => (S.e.has(k) && isGroup(k) ? frontier(k) : [k]));
+}
+function visible() {
+  if (S.v === 'all') return { nodes: leaves(''), ghosts: [] };
+  if (S.m === 'open') return { nodes: frontier(''), ghosts: [] };
+  const nodes = N.get(S.f).kids;
+  // Outside neighbours: shown as the sibling of the current path that holds them.
+  const path = new Set(up(S.f));
+  const mine = (x) => x !== S.f && up(x).includes(S.f);
+  const ghosts = new Set();
+  for (const [a, b] of LINKS) {
+    for (const [x, y] of [[a, b], [b, a]]) {
+      if (!mine(x) || mine(y) || path.has(y)) continue;
+      ghosts.add(up(y).find((n) => path.has(N.get(n).parent)));
+    }
+  }
+  return { nodes, ghosts: [...ghosts] };
+}
+/** Links between leaves, lifted to what is on screen. */
+function lift(ids) {
+  const on = new Set(ids);
+  const out = new Map();
+  for (const [a, b] of LINKS) {
+    const x = up(a).find((n) => on.has(n));
+    const y = up(b).find((n) => on.has(n));
+    if (x === undefined || y === undefined || x === y) continue;
+    const key = [x, y].sort().join(' ');
+    out.set(key, (out.get(key) || 0) + 1);
+  }
+  return [...out].map(([k, w]) => [...k.split(' '), w]);
+}
+
+// ---- deterministic force layout in a plane
+function force(ids, edges, start, anchor, cluster) {
+  const p = new Map(ids.map((id) => [id, { ...start(id), vx: 0, vy: 0 }]));
+  for (let step = 0; step < 260; step++) {
+    const cool = 1 - step / 260;
+    for (let i = 0; i < ids.length; i++) {
+      const a = p.get(ids[i]);
+      for (let j = i + 1; j < ids.length; j++) {
+        const b = p.get(ids[j]);
+        let dx = a.x - b.x, dy = a.y - b.y;
+        const d2 = Math.max(dx * dx + dy * dy * 1.8, 0.2);
+        const k = 3.2 / d2;
+        a.vx += dx * k; a.vy += dy * k; b.vx -= dx * k; b.vy -= dy * k;
+      }
+    }
+    for (const [x, y] of edges) {
+      const a = p.get(x), b = p.get(y);
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      const k = ((d - 5) / d) * 0.03;
+      a.vx += dx * k; a.vy += dy * k; b.vx -= dx * k; b.vy -= dy * k;
+    }
+    if (cluster) {
+      const sum = new Map();
+      for (const id of ids) {
+        const g = N.get(id).parent, q = p.get(id), s = sum.get(g) || [0, 0, 0];
+        sum.set(g, [s[0] + q.x, s[1] + q.y, s[2] + 1]);
+      }
+      for (const id of ids) {
+        const q = p.get(id), s = sum.get(N.get(id).parent);
+        q.vx += (s[0] / s[2] - q.x) * cluster; q.vy += (s[1] / s[2] - q.y) * cluster;
+      }
+    }
+    for (const id of ids) {
+      const q = p.get(id), home = anchor ? anchor(id) : { x: 0, y: 0 }, pull = anchor ? 0.09 : 0.012;
+      q.vx += (home.x - q.x) * pull; q.vy += (home.y - q.y) * pull;
+      const v = Math.hypot(q.vx, q.vy), max = 1.2 * cool + 0.02;
+      if (v > max) { q.vx *= max / v; q.vy *= max / v; }
+      q.x += q.vx; q.y += q.vy; q.vx *= 0.6; q.vy *= 0.6;
+    }
+  }
+  return p;
+}
+const around = (cx, cy, i, n, r) => ({ x: cx + Math.cos((i / n) * 6.283 + 0.6) * r, y: cy + Math.sin((i / n) * 6.283 + 0.6) * r });
+/** A stable home for every node: children sit around their parent. */
+const HOME = new Map([['', { x: 0, y: 0 }]]);
+(function place(id) {
+  const kids = N.get(id).kids, at = HOME.get(id);
+  kids.forEach((k, i) => {
+    const r = [14, 9, 6, 4, 3][Math.min(N.get(id).depth, 4)];
+    HOME.set(k, around(at.x, at.y, i, kids.length, r));
+    place(k);
+  });
+})('');
+const ALL = force(leaves(''), lift(leaves('')), (id) => HOME.get(id), null, 0.05);
+
+/** Lays out an opened section as a circle that its neighbours cannot enter. */
+function pack(id) {
+  if (id && !(S.e.has(id) && isGroup(id))) return { r: isGroup(id) ? 4 : 3, at: new Map([[id, { x: 0, y: 0 }]]), rings: [] };
+  const kids = N.get(id).kids, parts = kids.map(pack), links = lift(kids);
+  const p = parts.map((part, i) => around(0, 0, i, kids.length, part.r + 2));
+  for (let step = 0; step < 400; step++) {
+    for (const q of p) { q.x *= 0.985; q.y *= 0.985; }
+    for (const [a, b] of links) {
+      const i = kids.indexOf(a), j = kids.indexOf(b), dx = p[j].x - p[i].x, dy = p[j].y - p[i].y;
+      p[i].x += dx * 0.004; p[i].y += dy * 0.004; p[j].x -= dx * 0.004; p[j].y -= dy * 0.004;
+    }
+    for (let i = 0; i < p.length; i++) {
+      for (let j = i + 1; j < p.length; j++) {
+        const dx = p[j].x - p[i].x || 0.01, dy = p[j].y - p[i].y, d = Math.hypot(dx, dy), gap = parts[i].r + parts[j].r + 0.8;
+        if (d >= gap) continue;
+        const k = (gap - d) / d / 2;
+        p[i].x -= dx * k; p[i].y -= dy * k; p[j].x += dx * k; p[j].y += dy * k;
+      }
+    }
+  }
+  // Centre the circle on the smallest one that holds all parts, or nested rings balloon.
+  let cx = 0, cy = 0;
+  for (let step = 1; step <= 300; step++) {
+    let far = 0, best = -1;
+    parts.forEach((part, i) => { const d = Math.hypot(p[i].x - cx, p[i].y - cy) + part.r; if (d > best) { best = d; far = i; } });
+    cx += (p[far].x - cx) / (step + 1); cy += (p[far].y - cy) / (step + 1);
+  }
+  for (const q of p) { q.x -= cx; q.y -= cy; }
+  const at = new Map(), rings = [];
+  parts.forEach((part, i) => {
+    for (const [n, q] of part.at) at.set(n, { x: q.x + p[i].x, y: q.y + p[i].y });
+    for (const ring of part.rings) rings.push({ ...ring, x: ring.x + p[i].x, y: ring.y + p[i].y });
+  });
+  const r = Math.max(...parts.map((part, i) => Math.hypot(p[i].x, p[i].y) + part.r)) + 1.2;
+  if (id) rings.push({ id, x: 0, y: 0, r });
+  return { r, at, rings };
+}
+
+function layout({ nodes, ghosts }, edges) {
+  if (S.v === 'all') return ALL;
+  if (S.m === 'open') { const packed = pack(''); wanted = packed.rings; return packed.at; }
+  const inner = edges.filter(([a, b]) => nodes.includes(a) && nodes.includes(b));
+  const p = force(nodes, inner, (id) => around(0, 0, nodes.indexOf(id), nodes.length, 4), null, 0);
+  const rim = Math.max(5, ...[...p.values()].map((q) => Math.hypot(q.x, q.y))) + 4;
+  ghosts.forEach((id, i) => p.set(id, around(0, 0, i + 0.5, ghosts.length, rim)));
+  return p;
+}
+
+// ---- scene
+const canvas = document.getElementById('c');
+const g = canvas.getContext('2d');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const now = new Map();   // id -> what is drawn
+let target = new Map();
+let edges = [];
+let view = visible();
+let wanted = [];          // rings of opened sections
+const rings = new Map();  // id -> the ring as drawn
+let rot = { yaw: 0, pitch: 0 }, zoom = 1, fit = { x: 12, y: 12 }, fitNow = { x: 12, y: 12 }, hover = null;
+
+function update() {
+  view = visible();
+  const ids = [...view.nodes, ...view.ghosts];
+  edges = lift(ids);
+  wanted = [];
+  const p = layout(view, edges);
+  target = new Map(ids.map((id) => {
+    const q = p.get(id), ghost = view.ghosts.includes(id);
+    return [id, { x: q.x, y: q.y, z: (hash01(id) * 2 - 1) * (S.v === 'all' ? 4 : S.m === 'open' ? 0.4 : 2), a: ghost ? 0.35 : 1, ghost }];
+  }));
+  for (const [id] of rings) if (!wanted.some((r) => r.id === id)) rings.delete(id);
+  for (const r of wanted) if (!rings.has(r.id)) rings.set(r.id, { x: r.x, y: r.y, r: 0 });
+  for (const [id, t] of target) {
+    if (now.has(id)) continue;
+    const from = up(id).map((n) => now.get(n)).find(Boolean); // grows out of its parent
+    now.set(id, { ...(from || t), a: 0 });
+  }
+  const all = [...target.values()];
+  fit = {
+    x: Math.max(8, ...all.map((t) => Math.abs(t.x)), ...wanted.map((r) => Math.abs(r.x) + r.r)),
+    y: Math.max(6, ...all.map((t) => Math.abs(t.y)), ...wanted.map((r) => Math.abs(r.y) + r.r)),
+  };
+  zoom = 1;
+  renderList(); renderChrome(); renderCard();
+}
+
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let hits = [];
+function frame() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio || 1;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const k = still ? 1 : 0.13;
+  fitNow.x += (fit.x - fitNow.x) * k; fitNow.y += (fit.y - fitNow.y) * k;
+  for (const [id, n] of now) {
+    let t = target.get(id);
+    if (!t) { // folds back into the nearest ancestor on screen, or fades
+      const home = up(id).map((x) => target.get(x)).find(Boolean);
+      t = home ? { ...home, a: 0 } : { ...n, a: 0 };
+    }
+    n.x += (t.x - n.x) * k; n.y += (t.y - n.y) * k; n.z += (t.z - n.z) * k; n.a += (t.a - n.a) * k;
+    n.ghost = t.ghost;
+    if (!target.has(id) && n.a < 0.03) now.delete(id);
+  }
+  const scale = Math.min((w - 120) / (2 * fitNow.x), (h - 110) / (2 * fitNow.y)) * zoom;
+  const cam = Math.max(fitNow.x, fitNow.y) * 4;
+  const cy = Math.cos(rot.yaw), sy = Math.sin(rot.yaw), cp = Math.cos(rot.pitch), sp = Math.sin(rot.pitch);
+  const project = (n) => {
+    const x = n.x * cy + n.z * sy, z0 = -n.x * sy + n.z * cy;
+    const y = n.y * cp - z0 * sp, z = n.y * sp + z0 * cp;
+    const f = cam / (cam - z);
+    return { x: w / 2 + x * f * scale, y: h / 2 + y * f * scale, f, z };
+  };
+  const dense = S.v === 'tree' && S.m === 'open' ? Math.max(0.55, Math.min(1, scale / 9)) : 1;
+  const at = new Map([...now].map(([id, n]) => [id, project(n)]));
+  const node = css('--node'), edge = css('--edge'), off = css('--off'), text = css('--text'), muted = css('--muted'), bg = css('--bg'), border = css('--border');
+  const near = new Set(hover === null ? [] : edges.flatMap(([a, b]) => (a === hover ? [b] : b === hover ? [a] : [])));
+  const labels = [];
+
+  // Rings of opened sections.
+  const frames = [];
+  for (const r of [...wanted].sort((a, b) => b.r - a.r)) {
+    const c = rings.get(r.id);
+    c.x += (r.x - c.x) * k; c.y += (r.y - c.y) * k; c.r += (r.r - c.r) * k;
+    let top = null;
+    g.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const q = project({ x: c.x + Math.cos((i / 64) * 6.283) * c.r, y: c.y + Math.sin((i / 64) * 6.283) * c.r, z: 0 });
+      g[i ? 'lineTo' : 'moveTo'](q.x, q.y);
+      if (!top || q.y < top.y) top = q;
+    }
+    g.strokeStyle = muted; g.globalAlpha = 0.5; g.lineWidth = 1; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    frames.push({ id: r.id, x: top.x, y: top.y + 4, text: N.get(r.id).title.toUpperCase() + '  ×' });
+  }
+
+  for (const [a, b, count] of edges) {
+    const p = at.get(a), q = at.get(b);
+    if (!p || !q) continue;
+    const hot = a === hover || b === hover;
+    g.globalAlpha = Math.min(now.get(a).a, now.get(b).a) * (hover === null || hot ? 1 : 0.2);
+    g.strokeStyle = hot ? text : edge;
+    g.lineWidth = Math.min(6, 1 + (count - 1) * 1.2);
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+  }
+
+  hits = [];
+  for (const [id, n] of [...now].sort((a, b) => at.get(a[0]).z - at.get(b[0]).z)) {
+    const p = at.get(id), group = isGroup(id), ghost = n.ghost;
+    const r = (group ? 8 + Math.sqrt(leaves(id).length) * 2.4 : 6) * p.f * dense;
+    g.globalAlpha = n.a * (hover === null || hover === id || near.has(id) ? 1 : 0.3);
+    g.beginPath(); g.arc(p.x, p.y, r, 0, 7);
+    g.fillStyle = ghost ? off : node; g.fill();
+    if (group) {
+      g.beginPath(); g.arc(p.x, p.y, r + 5, 0, 7); g.strokeStyle = ghost ? off : node; g.lineWidth = 1.5; g.stroke();
+      // satellites: a preview of what is inside
+      N.get(id).kids.forEach((kid, i, all) => {
+        const s = around(p.x, p.y, i, all.length, r + 13);
+        g.beginPath(); g.arc(s.x, s.y, isGroup(kid) ? 3.2 : 2, 0, 7); g.fillStyle = muted; g.fill();
+      });
+    }
+    if (target.has(id)) {
+      hits.push({ id, x: p.x, y: p.y, r: Math.max(r + (group ? 8 : 4), 12) });
+      const title = group && !ghost ? `${N.get(id).title} · ${leaves(id).length}` : N.get(id).title;
+      labels.push({ id, x: p.x, y: p.y + r + (group ? 30 : 16), title, a: g.globalAlpha, rank: (id === hover ? 100 : 0) + (group ? 10 : 0) + (near.has(id) ? 5 : 0) + p.z / 100 });
+    }
+  }
+
+  if (S.v === 'all' && S.caps) {
+    for (const id of [...N.keys()].filter((id) => id && isGroup(id))) {
+      const inside = N.get(id).kids.filter((c) => !isGroup(c)).map((c) => at.get(c)).filter(Boolean);
+      if (inside.length < 2) continue;
+      labels.push({ id, caption: true, x: inside.reduce((a, q) => a + q.x, 0) / inside.length, y: Math.min(...inside.map((q) => q.y)) - 12,
+        title: N.get(id).title.toUpperCase(), a: hover === null ? 1 : 0.3, rank: 3 });
+    }
+  }
+
+  // Captions that would overlap are dropped: the counter shows how crowded a view is.
+  const taken = [];
+  let hidden = 0;
+  g.textAlign = 'center';
+  for (const l of labels.sort((a, b) => b.rank - a.rank)) {
+    g.font = l.caption ? `600 11px 'IBM Plex Mono', ui-monospace, monospace` : `${isGroup(l.id) ? 600 : 400} 13px 'IBM Plex Sans', system-ui, sans-serif`;
+    const half = g.measureText(l.title).width / 2 + 3;
+    const x = Math.min(w - half, Math.max(half, l.x));
+    const box = [x - half, l.y - 12, x + half, l.y + 4];
+    if (l.id !== hover && taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) { hidden++; continue; }
+    taken.push(box);
+    g.globalAlpha = l.a;
+    g.lineWidth = 3; g.strokeStyle = bg; g.strokeText(l.title, x, l.y);
+    g.fillStyle = l.caption ? muted : text; g.fillText(l.title, x, l.y);
+  }
+  g.globalAlpha = 1;
+  for (const f of frames) {
+    g.font = `600 11px 'IBM Plex Mono', ui-monospace, monospace`;
+    g.lineWidth = 4; g.strokeStyle = bg; g.strokeText(f.text, f.x, f.y);
+    g.fillStyle = muted; g.fillText(f.text, f.x, f.y);
+    hits.push({ id: f.id, x: f.x, y: f.y - 4, r: 16, frame: true });
+  }
+  document.getElementById('status').textContent = `узлов ${view.nodes.length} · связей ${edges.length} · подписей скрыто ${hidden}`;
+  requestAnimationFrame(frame);
+}
+
+// ---- actions
+function pick(id, frameCaption) {
+  if (frameCaption) return go({ e: new Set([...S.e].filter((x) => !up(x).includes(id))) });
+  if (!isGroup(id)) { S.card = id; return renderCard(); }
+  if (S.m === 'open') return go({ e: new Set([...S.e, id]) });
+  go({ f: id });
+}
+/** From the list or a card: make the topic visible whatever the view is. */
+function reveal(id) {
+  if (S.v === 'tree') {
+    if (S.m === 'open') go({ e: new Set([...S.e, ...up(id).slice(1, -1)]) });
+    else go({ f: N.get(id).parent });
+  }
+  if (isGroup(id)) { if (S.v === 'tree') pick(id); }
+  else { S.card = id; renderCard(); }
+}
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+function renderList() {
+  const list = document.getElementById('list');
+  const item = (id) => {
+    const n = N.get(id);
+    const open = S.v === 'tree' && (S.m === 'open' ? S.e.has(id) : up(S.f).includes(id));
+    const b = el('button', { type: 'button', textContent: n.title, className: id === S.f && S.m === 'drill' && S.v === 'tree' ? 'here' : '', onclick: () => reveal(id) });
+    const li = el('li', {}, b);
+    if (isGroup(id)) li.append(el('small', { textContent: ` ${leaves(id).length}` }));
+    if (open) li.append(el('ul', {}, ...n.kids.map(item)));
+    return li;
+  };
+  const flat = () => leaves('').sort((a, b) => N.get(a).title.localeCompare(N.get(b).title, 'ru')).map(item);
+  list.replaceChildren(el('ul', {}, ...(S.v === 'all' ? flat() : N.get('').kids.map(item))));
+}
+function renderChrome() {
+  for (const b of document.querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', b.dataset.v === S.v);
+  for (const b of document.querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', b.dataset.m === S.m);
+  document.getElementById('modes').hidden = S.v === 'all';
+  const caps = document.getElementById('caps');
+  caps.hidden = S.v !== 'all';
+  caps.setAttribute('aria-pressed', S.caps);
+  const crumbs = document.getElementById('crumbs');
+  crumbs.replaceChildren();
+  if (S.v !== 'tree') return;
+  if (S.m === 'open') {
+    if (S.e.size) crumbs.append(el('button', { textContent: 'Свернуть всё', onclick: () => go({ e: new Set() }) }));
+    return;
+  }
+  up(S.f).reverse().forEach((id, i) => {
+    if (i) crumbs.append(el('span', { textContent: '/' }));
+    crumbs.append(el('button', { textContent: N.get(id).title, onclick: () => go({ f: id }) }));
+  });
+  if (S.f) crumbs.append(el('button', { textContent: 'Читать обзор раздела', onclick: () => { S.card = S.f; renderCard(); } }));
+}
+function renderCard() {
+  const card = document.getElementById('card');
+  card.hidden = S.card === null;
+  if (card.hidden) return;
+  const id = S.card;
+  const linked = LINKS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : []));
+  card.replaceChildren(
+    el('h2', { textContent: N.get(id).title }),
+    el('p', { textContent: (up(id).slice(1, -1).reverse().map((a) => N.get(a).title).join(' / ') || 'Верхний уровень') }),
+    el('p', { textContent: 'Здесь откроется статья, как на сайте.' }),
+    ...linked.map((x) => el('button', { textContent: N.get(x).title, onclick: () => reveal(x) })),
+    el('p', {}, el('button', { textContent: 'Закрыть', onclick: () => { S.card = null; renderCard(); } })),
+  );
+}
+for (const b of document.querySelectorAll('[data-v]')) b.onclick = () => go({ v: b.dataset.v });
+for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => go({ m: b.dataset.m });
+document.getElementById('caps').onclick = () => { S.caps = !S.caps; renderChrome(); };
+document.getElementById('theme').onclick = () => {
+  const dark = css('--bg') !== '#fff';
+  document.documentElement.dataset.theme = dark ? 'light' : 'dark';
+};
+
+let press = null;
+const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const hitAt = ([x, y]) => [...hits].reverse().find((h) => Math.hypot(h.x - x, h.y - y) <= h.r);
+canvas.onpointerdown = (e) => { press = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); };
+canvas.onpointermove = (e) => {
+  if (press) {
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    press = { x: e.clientX, y: e.clientY, moved: press.moved + Math.abs(dx) + Math.abs(dy) };
+    rot.yaw += dx * 0.006; rot.pitch = Math.max(-1.2, Math.min(1.2, rot.pitch + dy * 0.004));
+    return;
+  }
+  const h = hitAt(local(e));
+  hover = h && !h.frame ? h.id : null;
+  canvas.style.cursor = h ? 'pointer' : 'grab';
+};
+canvas.onpointerup = (e) => {
+  const click = press && press.moved < 6;
+  press = null;
+  const h = click && hitAt(local(e));
+  if (h) pick(h.id, h.frame);
+};
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.4, Math.min(3, zoom * Math.exp(-e.deltaY * 0.0015))); }, { passive: false });
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (S.card !== null) { S.card = null; renderCard(); }
+  else if (S.v === 'tree' && S.m === 'drill' && S.f) go({ f: N.get(S.f).parent });
+});
+
+readHash();
+update();
+frame();
+</script>
+</body>
+</html>
