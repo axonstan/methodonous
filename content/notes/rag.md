@@ -1,6 +1,7 @@
 ---
 title: RAG
 draft: true
+parent: ml
 ---
 
 Retrieval-augmented generation: перед ответом система ищет подходящие фрагменты документов и кладёт их в контекст языковой модели.
