@@ -11,8 +11,9 @@ function examples(): Record<string, string> {
 
 test('the examples in content/README.md load as written', () => {
   const files = examples();
-  expect(Object.keys(files)).toHaveLength(5);
+  expect(Object.keys(files)).toHaveLength(6);
   const notes = loadNotes(notesDir(files));
-  expect(notes.map((note) => note.slug)).toEqual(['my-history', 'my-topic', 'with-viz']);
+  expect(notes.map((note) => note.slug)).toEqual(['my-history', 'my-subtopic', 'my-topic', 'with-viz']);
+  expect(notes.find((note) => note.slug === 'my-subtopic')?.parent).toBe('my-topic');
   expect(notes.find((note) => note.slug === 'my-topic')?.locales).toEqual(['ru', 'en']);
 });

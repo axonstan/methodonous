@@ -14,6 +14,8 @@ export interface NoteText {
 
 export interface Note {
   slug: string;
+  /** The section the topic lies in: the nearest published one. None on the top level. */
+  parent?: string;
   scene?: SceneId;
   events?: HistoryEvent[];
   /** Languages the topic can be read in; always includes the default one. */
@@ -31,6 +33,7 @@ export class ContentError extends Error {
 const frontmatter = z.object({
   title: z.string().trim().min(1),
   draft: z.boolean().optional(),
+  parent: z.string().trim().min(1).optional(),
   scene: z.string().optional(),
 });
 
@@ -72,6 +75,31 @@ function readSceneData(dir: string, slug: string, scene: SceneId): HistoryEvent[
 const sceneTranslated = (events: HistoryEvent[] | undefined, locale: Locale) =>
   !events || events.every((event) => event.title[locale] && event.text[locale]);
 
+type Original = ReturnType<typeof readNote>;
+
+/** Every named section must have a file, and following them must never come back. */
+function checkSections(originals: Map<string, Original>) {
+  for (const [slug, note] of originals) {
+    const path = [slug];
+    for (let parent = note.parent; parent !== undefined; parent = originals.get(parent)!.parent) {
+      const file = originals.get(path[path.length - 1])!.text.file;
+      if (!originals.has(parent)) throw new ContentError(file, `the section "${parent}" has no note`);
+      if (path.includes(parent)) {
+        const circle = path.slice(path.indexOf(parent));
+        throw new ContentError(originals.get(parent)!.text.file, `sections form a circle: ${[...circle, parent].join(' -> ')}`);
+      }
+      path.push(parent);
+    }
+  }
+}
+
+/** A draft section is not on the site, so its topics move up past it. */
+function publishedSection(originals: Map<string, Original>, note: Original): string | undefined {
+  let parent = note.parent;
+  while (parent !== undefined && originals.get(parent)!.draft) parent = originals.get(parent)!.parent;
+  return parent;
+}
+
 /** Published notes sorted by slug. Drafts are left out entirely. */
 export function loadNotes(dir: string): Note[] {
   const originals: string[] = [];
@@ -92,8 +120,11 @@ export function loadNotes(dir: string): Note[] {
     if (!originals.includes(slug)) console.warn(`${slug}: a translation without the Russian note is ignored`);
   }
 
+  const read = new Map(originals.map((slug) => [slug, readNote(dir, `${slug}.md`)]));
+  checkSections(read);
+
   return originals.flatMap((slug): Note[] => {
-    const original = readNote(dir, `${slug}.md`);
+    const original = read.get(slug)!;
     if (original.draft) return [];
 
     let scene: SceneId | undefined;
@@ -114,6 +145,6 @@ export function loadNotes(dir: string): Note[] {
     }
 
     const locales = LOCALES.filter((locale) => texts[locale] && (locale === DEFAULT_LOCALE || sceneTranslated(events, locale)));
-    return [{ slug, scene, events, texts, locales }];
+    return [{ slug, parent: publishedSection(read, original), scene, events, texts, locales }];
   });
 }

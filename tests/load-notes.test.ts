@@ -74,3 +74,59 @@ test('a scene topic needs every event translated to be available in a language',
   expect(history.locales).toEqual(['ru', 'en']);
   expect(history.events?.[0]?.year).toBe(-44);
 });
+
+const parents = (dir: string) => Object.fromEntries(loadNotes(dir).map((n) => [n.slug, n.parent]));
+
+test('a topic lies in the section its note names, and on the top level without one', () => {
+  const dir = notesDir({
+    'math.md': note('Математика'),
+    'statistics.md': note('Статистика', 'Текст.', 'parent: math\n'),
+  });
+  expect(parents(dir)).toEqual({ math: undefined, statistics: 'math' });
+});
+
+test('the section is taken from the original, not from a translation', () => {
+  const dir = notesDir({
+    'math.md': note('Математика'),
+    'ml.md': note('ML'),
+    'rag.md': note('RAG', 'Текст.', 'parent: ml\n'),
+    'rag.en.md': note('RAG', 'Text.', 'parent: math\n'),
+  });
+  expect(parents(dir).rag).toBe('ml');
+});
+
+test('a section that has no file fails with the file and the name', () => {
+  const dir = notesDir({ 'rag.md': note('RAG', 'Текст.', 'parent: nowhere\n') });
+  expect(() => loadNotes(dir)).toThrow(/rag\.md.*nowhere/s);
+});
+
+test('sections naming each other fail with the topics of the circle', () => {
+  const dir = notesDir({
+    'math.md': note('Математика', 'Текст.', 'parent: statistics\n'),
+    'statistics.md': note('Статистика', 'Текст.', 'parent: math\n'),
+  });
+  expect(() => loadNotes(dir)).toThrow(/math\.md.*math.*statistics/s);
+});
+
+test('a topic naming itself as its section fails', () => {
+  const dir = notesDir({ 'rag.md': note('RAG', 'Текст.', 'parent: rag\n') });
+  expect(() => loadNotes(dir)).toThrow(/rag\.md.*circle/s);
+});
+
+test('a topic of a draft section moves up to the nearest published one', () => {
+  const dir = notesDir({
+    'math.md': note('Математика'),
+    'statistics.md': note('Статистика', 'Текст.', 'parent: math\ndraft: true\n'),
+    'testing.md': note('Гипотезы', 'Текст.', 'parent: statistics\ndraft: true\n'),
+    'p-value.md': note('p-value', 'Текст.', 'parent: testing\n'),
+  });
+  expect(parents(dir)).toEqual({ math: undefined, 'p-value': 'math' });
+});
+
+test('a topic of a draft section without a published one above is on the top level', () => {
+  const dir = notesDir({
+    'ml.md': note('ML', 'Текст.', 'draft: true\n'),
+    'rag.md': note('RAG', 'Текст.', 'parent: ml\n'),
+  });
+  expect(parents(dir)).toEqual({ rag: undefined });
+});
