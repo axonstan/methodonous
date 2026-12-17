@@ -1,0 +1,15 @@
+{
+  "beforeEra": "BC",
+  "events": "Events",
+  "timeline": "Events in time",
+  "globe": "Globe",
+  "flat": "Flat map",
+  "projection": "View",
+  "borders": "Modern borders",
+  "bordersNote": "The borders are today's, not those of the time of the event.",
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "toMap": "To the map",
+  "loading": "The world map is loading…",
+  "failed": "The data of the scene could not be loaded."
+}
