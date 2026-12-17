@@ -40,7 +40,7 @@ test('the list opens a topic from the keyboard and Back returns to the map', asy
 test('the map shows one node per published topic', async ({ page }) => {
   await page.goto('/ru/knowledge');
   await worldReady(page);
-  await expect(page.locator('.world-label')).toHaveText(['Альфа', 'Бета', 'Гамма', 'История', 'Визуализации']);
+  await expect(page.locator('.world-label')).toHaveText(['Альфа', 'Бета', 'Гамма', 'История', 'Раздел', 'Визуализации']);
   await expect(label(page, 'history')).toHaveAttribute('data-state', 'scene');
   await expect(label(page, 'alpha')).toHaveAttribute('data-state', 'article');
 });

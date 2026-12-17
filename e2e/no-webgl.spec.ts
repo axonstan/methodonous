@@ -38,3 +38,15 @@ test('a scene topic is shown as its text version', async ({ page }) => {
   await page.getByRole('link', { name: 'К карте' }).click();
   await expect(page.getByRole('navigation', { name: 'Темы' })).toBeVisible();
 });
+
+test('sections are listed as a tree, and a section and its article open from the keyboard', async ({ page }) => {
+  await page.goto('/ru/knowledge');
+  const list = page.getByRole('navigation', { name: 'Темы' });
+  await expect(list.getByRole('link', { name: 'Дельта', exact: true })).toBeVisible();
+  await list.getByRole('link', { name: 'Раздел', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/ru\/knowledge\/sec\/map$/);
+  await list.getByRole('link', { name: 'Статья раздела: Раздел', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('article')).toContainText('Обзор раздела');
+});
