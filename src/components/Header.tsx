@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { SITE_NAME } from '@/config/site';
 import type { Locale } from '@/config/languages';
@@ -11,13 +12,20 @@ export function Header({ locales, topicLocales }: { locales: Locale[]; topicLoca
   const locale = useLocale();
   const t = useTranslations('header');
   const theme = useTranslations('theme');
+  const pathname = usePathname();
+  const map = `/${locale}/knowledge`;
   return (
     <header className="header">
       <Link className="brand" href={`/${locale}`}>
         {SITE_NAME}
       </Link>
       <nav aria-label={t('nav')}>
-        <Link href={`/${locale}/knowledge`}>{t('map')}</Link>
+        <Link
+          href={map}
+          aria-current={pathname === map ? 'page' : pathname.startsWith(`${map}/`) ? 'true' : undefined}
+        >
+          {t('map')}
+        </Link>
       </nav>
       <div className="header-tools">
         <LanguageSwitcher locales={locales} topicLocales={topicLocales} />

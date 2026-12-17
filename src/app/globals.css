@@ -1,6 +1,15 @@
 /* Only logical properties (inline/block, start/end): the layout mirrors by `dir`. */
 
+/* Served by the site itself; the browser downloads only the alphabets a page uses. */
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/400-italic.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+
 :root {
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   color-scheme: light;
   --bg: #ffffff;
   --surface: #f7f7f7;
@@ -73,13 +82,51 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Noto Sans Mono', monospace;
+  font-family: var(--font-sans);
   line-height: 1.6;
   overflow-wrap: break-word;
 }
 
+h1,
+h2,
+h3,
+h4,
+.brand {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+/* In black and white the underline is what tells a link from the text around it. */
 a {
   color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--muted);
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+  text-decoration-color: currentColor;
+}
+
+/* The header is a menu by its place: no underline, the current section is bold. */
+.header nav a {
+  text-decoration: none;
+}
+
+.header nav a:hover {
+  text-decoration: underline;
+}
+
+.header nav a[aria-current] {
+  font-weight: 600;
 }
 
 button,
@@ -146,7 +193,6 @@ main {
 }
 
 .brand {
-  font-weight: 700;
   color: var(--text);
   text-decoration: none;
 }
@@ -199,9 +245,22 @@ span.theme-toggle {
   text-decoration: none;
 }
 
+/* About 66 characters to a line. */
 .article {
-  max-inline-size: 46rem;
+  max-inline-size: 36rem;
   margin-inline: auto;
+  font-size: 1.0625rem;
+}
+
+.article p,
+.article li {
+  text-wrap: pretty;
+}
+
+/* A link that leaves the site. The empty text after the slash keeps the arrow unspoken. */
+.article a[href^='http']::after {
+  content: '\00a0↗';
+  content: '\00a0↗' / '';
 }
 
 .article img {
@@ -396,7 +455,7 @@ span.theme-toggle {
   justify-content: flex-end;
   align-items: center;
   gap: 1rem;
-  max-inline-size: 46rem;
+  max-inline-size: 36rem;
   margin-inline: auto;
 }
 
