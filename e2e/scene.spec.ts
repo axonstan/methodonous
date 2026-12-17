@@ -176,3 +176,40 @@ test.describe('without JavaScript', () => {
     await expect(article.getByRole('listitem')).toHaveText([/753 до н\. э\..*Основание Рима/, /1453.*Константинополя/, /1961.*космосе/]);
   });
 });
+
+async function turnGlobe(page: Page) {
+  await page.mouse.move(800, 300);
+  await page.mouse.down();
+  await page.mouse.move(900, 320, { steps: 6 });
+  await page.mouse.up();
+}
+
+test('after the globe was turned by hand the buttons still work', async ({ page }) => {
+  await open(page);
+  await page.locator('.world canvas').evaluate((canvas) => Object.assign(canvas, { marker: 'same' }));
+
+  await turnGlobe(page);
+  await page.getByRole('button', { name: 'Приблизить' }).click();
+  expect(await zoomLevel(page)).toBeGreaterThan(1);
+  await page.getByRole('button', { name: 'Отдалить' }).click();
+  expect(await zoomLevel(page)).toBe(1);
+
+  await turnGlobe(page);
+  await timeline(page).getByRole('button', { name: '1961' }).click();
+  await expect(card(page).getByRole('heading')).toHaveText('Человек в космосе');
+
+  await turnGlobe(page);
+  await page.getByRole('checkbox', { name: 'Современные границы' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Современные границы' })).not.toBeChecked();
+
+  await turnGlobe(page);
+  await page.getByRole('button', { name: 'Приблизить' }).focus();
+  await page.keyboard.press('Enter');
+  expect(await zoomLevel(page)).toBeGreaterThan(1);
+
+  await turnGlobe(page);
+  await page.getByRole('link', { name: 'К карте' }).click();
+  await expect(page.locator('.world')).toHaveAttribute('data-view', 'map');
+  // The same canvas: the link moved the camera, it did not reload the page.
+  expect(await page.locator('.world canvas').evaluate((c) => (c as unknown as { marker?: string }).marker)).toBe('same');
+});

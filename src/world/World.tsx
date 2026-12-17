@@ -79,9 +79,12 @@ export default function World() {
       data-view={view.kind}
       data-focus={focus?.slug}
       data-ready={ready || undefined}
+      // Seen before the panels of a scene stop the press: every new press starts clean.
+      onPointerDownCapture={() => {
+        dragged.current = false;
+      }}
       onPointerDown={(event) => {
         pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        dragged.current = false;
         drag.current.start(event.clientX, event.clientY);
       }}
       onPointerMove={(event) => {
@@ -115,8 +118,9 @@ export default function World() {
         pointers.current.delete(event.pointerId);
         drag.current.end();
       }}
+      // Swallows the click that ends a drag; a click from the keyboard has no press (detail 0).
       onClickCapture={(event) => {
-        if (dragged.current) event.stopPropagation();
+        if (dragged.current && event.detail > 0) event.stopPropagation();
       }}
     >
       <Canvas
