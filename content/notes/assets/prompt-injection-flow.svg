@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" font-family="ui-monospace, Menlo, monospace" font-size="16" text-anchor="middle">
+  <rect width="640" height="220" rx="12" fill="#f4f5fa"/>
+  <g fill="#fff" stroke="#4a5380" stroke-width="2">
+    <rect x="30" y="30" width="180" height="60" rx="8"/>
+    <rect x="30" y="130" width="180" height="60" rx="8" stroke="#c2374f"/>
+    <rect x="270" y="80" width="140" height="60" rx="8"/>
+    <rect x="470" y="80" width="140" height="60" rx="8"/>
+  </g>
+  <path d="M210 60 L270 100 M210 160 L270 120 M410 110 L470 110" stroke="#4a5380" stroke-width="2" fill="none"/>
+  <g fill="#161922">
+    <text x="120" y="66">system prompt</text>
+    <text x="120" y="166">user / web / file</text>
+    <text x="340" y="116">LLM</text>
+    <text x="540" y="116">output</text>
+  </g>
+</svg>
