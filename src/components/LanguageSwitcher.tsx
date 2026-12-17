@@ -19,6 +19,9 @@ export function LanguageSwitcher({
   const rest = pathname.split('/').slice(2).join('/');
   const translated = section === 'knowledge' && slug ? topicLocales[slug] : undefined;
 
+  // With one language there is nothing to switch.
+  if (locales.length < 2) return null;
+
   return (
     <ul className="languages" aria-label={t('language')}>
       {locales.map((locale) => (
