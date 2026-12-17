@@ -1,0 +1,14 @@
+.git
+node_modules
+.next
+out
+out-*
+public/content-assets
+public/data
+test-results
+playwright-report
+prototypes
+openspec
+e2e
+.deploy
+.env
