@@ -2,65 +2,65 @@
 
 :root {
   color-scheme: light;
-  --bg: #f6f7fb;
-  --surface: #ffffff;
-  --text: #161922;
-  --muted: #4d5468;
-  --accent: #2c4fb8;
+  --bg: #ffffff;
+  --surface: #f7f7f7;
+  --text: #141414;
+  --muted: #565656;
+  --accent: #000000;
   --accent-text: #ffffff;
-  --border: #cfd4e4;
-  --code-bg: #eceef6;
-  --node: #3d5fd0;
-  --node-scene: #178a55;
-  --node-off: #a4abbf;
-  --edge: #a9b1cc;
-  --sea: #cfe0f5;
-  --land: #f3efe2;
-  --coast: #4a5a86;
-  --frontier: #9a7b4f;
+  --border: #d4d4d4;
+  --code-bg: #f0f0f0;
+  --node: #111111;
+  --node-scene: #5c5c5c;
+  --node-off: #b0b0b0;
+  --edge: #848484;
+  --sea: #e4e4e4;
+  --land: #ffffff;
+  --coast: #555555;
+  --frontier: #808080;
 }
 
 /* Before the theme script runs (and without JavaScript) the system decides. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #0b0e1a;
-    --surface: #141828;
-    --text: #e8eaf2;
-    --muted: #a9b0c7;
-    --accent: #8fb3ff;
-    --accent-text: #0b0e1a;
-    --border: #2b3150;
-    --code-bg: #1b2036;
-    --node: #ffb454;
-    --node-scene: #7ee787;
-    --node-off: #4a5070;
-    --edge: #39406a;
-    --sea: #0f1c3a;
-    --land: #263357;
-    --coast: #9db7f0;
-    --frontier: #c9a064;
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --text: #ededed;
+    --muted: #a3a3a3;
+    --accent: #ffffff;
+    --accent-text: #0a0a0a;
+    --border: #2e2e2e;
+    --code-bg: #1c1c1c;
+    --node: #ffffff;
+    --node-scene: #a3a3a3;
+    --node-off: #4a4a4a;
+    --edge: #6e6e6e;
+    --sea: #141414;
+    --land: #2e2e2e;
+    --coast: #b0b0b0;
+    --frontier: #8a8a8a;
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0b0e1a;
-  --surface: #141828;
-  --text: #e8eaf2;
-  --muted: #a9b0c7;
-  --accent: #8fb3ff;
-  --accent-text: #0b0e1a;
-  --border: #2b3150;
-  --code-bg: #1b2036;
-  --node: #ffb454;
-  --node-scene: #7ee787;
-  --node-off: #4a5070;
-  --edge: #39406a;
-  --sea: #0f1c3a;
-  --land: #263357;
-  --coast: #9db7f0;
-  --frontier: #c9a064;
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --text: #ededed;
+  --muted: #a3a3a3;
+  --accent: #ffffff;
+  --accent-text: #0a0a0a;
+  --border: #2e2e2e;
+  --code-bg: #1c1c1c;
+  --node: #ffffff;
+  --node-scene: #a3a3a3;
+  --node-off: #4a4a4a;
+  --edge: #6e6e6e;
+  --sea: #141414;
+  --land: #2e2e2e;
+  --coast: #b0b0b0;
+  --frontier: #8a8a8a;
 }
 
 *,
