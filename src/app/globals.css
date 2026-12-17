@@ -1,0 +1,687 @@
+/* Only logical properties (inline/block, start/end): the layout mirrors by `dir`. */
+
+:root {
+  color-scheme: light;
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --text: #161922;
+  --muted: #4d5468;
+  --accent: #2c4fb8;
+  --accent-text: #ffffff;
+  --border: #cfd4e4;
+  --code-bg: #eceef6;
+  --node: #3d5fd0;
+  --node-scene: #178a55;
+  --node-off: #a4abbf;
+  --edge: #a9b1cc;
+  --sea: #cfe0f5;
+  --land: #f3efe2;
+  --coast: #4a5a86;
+  --frontier: #9a7b4f;
+}
+
+/* Before the theme script runs (and without JavaScript) the system decides. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #0b0e1a;
+    --surface: #141828;
+    --text: #e8eaf2;
+    --muted: #a9b0c7;
+    --accent: #8fb3ff;
+    --accent-text: #0b0e1a;
+    --border: #2b3150;
+    --code-bg: #1b2036;
+    --node: #ffb454;
+    --node-scene: #7ee787;
+    --node-off: #4a5070;
+    --edge: #39406a;
+    --sea: #0f1c3a;
+    --land: #263357;
+    --coast: #9db7f0;
+    --frontier: #c9a064;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b0e1a;
+  --surface: #141828;
+  --text: #e8eaf2;
+  --muted: #a9b0c7;
+  --accent: #8fb3ff;
+  --accent-text: #0b0e1a;
+  --border: #2b3150;
+  --code-bg: #1b2036;
+  --node: #ffb454;
+  --node-scene: #7ee787;
+  --node-off: #4a5070;
+  --edge: #39406a;
+  --sea: #0f1c3a;
+  --land: #263357;
+  --coast: #9db7f0;
+  --frontier: #c9a064;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Noto Sans Mono', monospace;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+a {
+  color: var(--accent);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding-block: 0.35rem;
+  padding-inline: 0.8rem;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+main {
+  padding-block: 1rem;
+  padding-inline: 1rem;
+}
+
+/* Screens of the site: the header, then one stage for the world and the text over it. */
+.app {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+  overflow: hidden;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.stage > main {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+.stage > main > * {
+  pointer-events: auto;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding-block: 0.6rem;
+  padding-inline: 1rem;
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.brand {
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-inline-start: auto;
+}
+
+.languages {
+  display: flex;
+  gap: 0.6rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.languages [aria-current='true'] {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.languages [aria-disabled='true'] {
+  color: var(--muted);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.theme-toggle {
+  display: inline-block;
+  min-inline-size: 2.5rem;
+  min-block-size: 2.25rem;
+}
+
+span.theme-toggle {
+  visibility: hidden;
+}
+
+.button {
+  display: inline-block;
+  padding-block: 0.6rem;
+  padding-inline: 1.2rem;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.article {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+}
+
+.article img {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.table-scroll,
+.article pre,
+.article .katex-display {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.article table {
+  border-collapse: collapse;
+}
+
+.article th,
+.article td {
+  border: 1px solid var(--border);
+  padding-block: 0.3rem;
+  padding-inline: 0.6rem;
+  text-align: start;
+  vertical-align: top;
+}
+
+.article pre {
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border-radius: 0.5rem;
+  background: var(--code-bg);
+}
+
+/* Code and formulas read left to right in every language. */
+.article pre,
+.article code,
+.article .katex {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.home {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  padding-block: 1rem 2.5rem;
+  padding-inline: 1rem;
+  text-align: center;
+  text-shadow: 0 0 0.6rem var(--bg);
+}
+
+.home h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 6vw, 3.5rem);
+}
+
+.home .button {
+  text-shadow: none;
+}
+
+.world {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.world-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* Labels are placed by screen coordinates, the same in every language. */
+  direction: ltr;
+}
+
+.world[data-view='home'] .world-labels {
+  display: none;
+}
+
+.world-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding-block: 0.1rem;
+  padding-inline: 0.4rem;
+  border: 0;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.world-label[data-state='untranslated'] {
+  color: var(--muted);
+}
+
+.tag {
+  margin-inline-start: 0.4rem;
+  padding-inline: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  color: var(--muted);
+  font-size: 0.75em;
+}
+
+.map-panel {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding-block: 1rem;
+  padding-inline: 1rem;
+}
+
+.map-panel h1 {
+  margin-block-start: 0;
+  font-size: 1.3rem;
+}
+
+.topic-list {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+
+.topic-links {
+  margin-block: 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.stage[data-world='on'] .map-panel {
+  inset-inline-end: auto;
+  inline-size: 18rem;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border-inline-end: 1px solid var(--border);
+}
+
+.stage[data-world='on'] .topic-links {
+  display: none;
+}
+
+.article-frame {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding-block: 0 3rem;
+  padding-inline: 1rem;
+  background: var(--bg);
+  /* The position is restored by ArticleFrame; the browser must not move it too. */
+  overflow-anchor: none;
+}
+
+/* The camera counts with this width, see panelWidth() in world/camera.ts. */
+.article-frame[data-mode='panel'] {
+  inset-inline-start: auto;
+  inline-size: min(46%, 36rem);
+  background: var(--surface);
+  border-inline-start: 1px solid var(--border);
+}
+
+/* A heading reached by scrolling must not hide under the sticky toolbar. */
+.article :is(h1, h2, h3, h4) {
+  scroll-margin-block-start: 3.5rem;
+}
+
+.article-tools {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: inherit;
+  padding-block: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1rem;
+  max-inline-size: 46rem;
+  margin-inline: auto;
+}
+
+.notice {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline: 0;
+  inline-size: min(26rem, calc(100% - 2rem));
+  margin-inline: auto;
+  padding-block: 0.75rem;
+  padding-inline: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.3);
+}
+
+@media (max-width: 719px) {
+  .stage[data-world='on'] .map-panel {
+    inset-block-start: auto;
+    inset-inline: 0;
+    inline-size: 100%;
+    block-size: 35%;
+    border-inline-end: 0;
+    border-block-start: 1px solid var(--border);
+  }
+
+  .article-frame[data-mode='panel'] {
+    inline-size: 100%;
+  }
+}
+
+.viz {
+  margin-inline: 0;
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--bg);
+}
+
+.viz figcaption {
+  font-weight: 700;
+}
+
+.viz label {
+  display: block;
+  margin-block: 0.5rem;
+}
+
+.viz input[type='range'],
+.viz textarea {
+  display: block;
+  inline-size: 100%;
+}
+
+.viz textarea {
+  padding-block: 0.4rem;
+  padding-inline: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+.viz h3 {
+  margin-block: 0.75rem 0.25rem;
+  font-size: 1rem;
+}
+
+.viz-derivative svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.viz-derivative svg .axis {
+  stroke: var(--border);
+}
+
+.viz-derivative svg text {
+  fill: var(--muted);
+  font-size: 12px;
+}
+
+.viz-derivative svg .curve {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.viz-derivative svg .tangent {
+  stroke: var(--node-scene);
+  stroke-width: 2;
+}
+
+.viz-derivative svg .secant {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.viz-derivative svg .point {
+  fill: var(--node-scene);
+}
+
+.viz-derivative svg .second {
+  fill: var(--accent);
+}
+
+.viz-derivative dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0.2rem 1rem;
+  margin-block-end: 0;
+}
+
+.viz-derivative dd {
+  margin: 0;
+}
+
+.viz-injection .examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+
+.viz-injection [aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.viz-injection .prompt {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.viz-injection .prompt li {
+  margin-block: 0.4rem;
+  padding-block: 0.4rem;
+  padding-inline: 0.6rem;
+  border-inline-start: 3px solid var(--border);
+  background: var(--code-bg);
+}
+
+.viz-injection .prompt p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.viz-injection mark {
+  background: #ffd7de;
+  color: #6b0014;
+}
+
+.viz-injection .answer {
+  padding-block: 0.4rem;
+  padding-inline: 0.6rem;
+  border: 2px solid var(--node-scene);
+  border-radius: 0.5rem;
+}
+
+.viz-injection .answer[data-outcome='leak'] {
+  border-color: #c2374f;
+  background: #ffd7de;
+  color: #6b0014;
+}
+
+.viz-injection .simulated {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.world[data-view='scene'] .world-labels {
+  display: none;
+}
+
+.scene-markers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* Placed by screen coordinates, like the labels of the map. */
+  direction: ltr;
+}
+
+.scene-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+  padding: 0;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: #e8803a;
+  pointer-events: auto;
+}
+
+.scene-marker[aria-pressed='true'] {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  background: #e0405e;
+}
+
+.scene-panel {
+  cursor: auto;
+  user-select: text;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.scene-bar {
+  position: absolute;
+  inset-block-start: 0.75rem;
+  inset-inline: 19rem 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-block: 0.4rem;
+  padding-inline: 0.75rem;
+}
+
+.scene-ui [aria-pressed='true']:not(.scene-marker) {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.scene-card {
+  position: absolute;
+  inset-block: 0.75rem;
+  inset-inline-start: 0;
+  inline-size: 18rem;
+  overflow: auto;
+  padding-inline: 1rem;
+}
+
+.scene-card h2 {
+  margin-block: 0;
+  font-size: 1.2rem;
+}
+
+.scene-card .year {
+  margin-block-end: 0;
+  color: var(--muted);
+}
+
+.scene-card .note {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.timeline {
+  position: absolute;
+  inset-block-end: 0.75rem;
+  inset-inline: 19rem 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+}
+
+.timeline button {
+  flex: none;
+}
+
+@media (max-width: 719px) {
+  .scene-card {
+    inset-block: auto 0;
+    inset-inline: 0;
+    inline-size: auto;
+    block-size: 35%;
+  }
+
+  .scene-bar {
+    inset-inline: 0.5rem;
+  }
+
+  .timeline {
+    inset-inline: 0.5rem;
+    inset-block-end: calc(35% + 0.5rem);
+  }
+}

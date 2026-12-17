@@ -1,0 +1,45 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import { LOCALE_NAMES, type Locale } from '@/config/languages';
+
+export function LanguageSwitcher({
+  locales,
+  topicLocales,
+}: {
+  locales: Locale[];
+  topicLocales: Record<string, Locale[]>;
+}) {
+  const current = useLocale();
+  const pathname = usePathname();
+  const t = useTranslations('header');
+  const [, , section, slug] = pathname.split('/');
+  const rest = pathname.split('/').slice(2).join('/');
+  const translated = section === 'knowledge' && slug ? topicLocales[slug] : undefined;
+
+  return (
+    <ul className="languages" aria-label={t('language')}>
+      {locales.map((locale) => (
+        <li key={locale}>
+          {locale !== current && translated && !translated.includes(locale) ? (
+            <span role="link" aria-disabled="true" title={t('noTranslation')}>
+              <span lang={locale}>{LOCALE_NAMES[locale]}</span>
+              <span className="visually-hidden"> ({t('noTranslation')})</span>
+            </span>
+          ) : (
+            <Link
+              href={`/${locale}${rest && `/${rest}`}`}
+              lang={locale}
+              hrefLang={locale}
+              aria-current={locale === current ? 'true' : undefined}
+            >
+              {LOCALE_NAMES[locale]}
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
