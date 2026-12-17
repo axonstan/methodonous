@@ -1,0 +1,26 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0b0d17; color: #e8eaf2; font: 16px/1.6 ui-monospace, Menlo, monospace; }
+canvas.stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+nav { position: fixed; inset-block-start: 0; inset-inline: 0; display: flex; gap: 20px; padding: 16px 24px; z-index: 3; }
+a { color: #8ab4ff; text-decoration: none; }
+nav .tag { margin-inline-start: auto; color: #7b83a6; }
+.hero { position: fixed; inset-inline: 0; inset-block-end: 8vh; text-align: center; z-index: 2; pointer-events: none; }
+.hero h1 { font-size: clamp(32px, 6vw, 64px); margin: 0 0 8px; }
+.hero .btn { pointer-events: auto; }
+.btn, button { font: inherit; color: inherit; background: #1a1f38; border: 1px solid #39406b; border-radius: 8px; padding: 8px 16px; cursor: pointer; display: inline-block; }
+.btn:hover, button:hover { border-color: #8ab4ff; }
+.hint { position: fixed; inset-inline: 0; inset-block-end: 16px; text-align: center; color: #7b83a6; z-index: 2; pointer-events: none; }
+article { max-width: 720px; margin: 0 auto; padding: 72px 24px 48px; }
+.widget { border: 1px solid #2b3154; border-radius: 12px; padding: 16px; background: #11152a; }
+.widget canvas { width: 100%; height: auto; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 8px; }
+input[type=range] { flex: 1; }
+textarea { width: 100%; font: inherit; background: #0b0d17; color: inherit; border: 1px solid #39406b; border-radius: 8px; padding: 8px; }
+pre { white-space: pre-wrap; background: #0b0d17; border-radius: 8px; padding: 12px; }
+h3 { font-size: 14px; color: #7b83a6; margin-block: 12px 4px; }
+.sys { color: #8ab4ff; } .usr { color: #7ee2a8; } span.bad { color: #ff6b81; }
+.answer { border-radius: 8px; padding: 12px; border: 1px solid; }
+.answer.ok { border-color: #2f7d58; } .answer.bad { border-color: #ff6b81; background: #2a1220; }
+.toast { position: fixed; inset-block-end: 48px; inset-inline-start: 50%; transform: translateX(-50%); background: #1a1f38; padding: 8px 16px; border-radius: 8px; z-index: 5; }
+[hidden] { display: none !important; }

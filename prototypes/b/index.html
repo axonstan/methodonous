@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>B: один мир</title>
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .panel { position: fixed; inset-block: 0; inset-inline-end: 0; width: min(640px, 100%); overflow-y: auto;
+      background: rgb(11 13 23 / 0.93); border-inline-start: 1px solid #2b3154; z-index: 2;
+      transform: translateX(105%); visibility: hidden; transition: transform .7s ease .5s, visibility 0s 1.2s; }
+    .panel.open { transform: none; visibility: visible; transition: transform .7s ease .7s, visibility 0s, width .5s ease; }
+    .panel.full { width: 100%; background: #0b0d17; border: 0; }
+    .panel .bar { max-width: 720px; margin: 0 auto; padding: 56px 24px 0; }
+    .panel article { padding-block-start: 0; }
+    body.reading nav { background: #0b0d17; }
+    .hero { transition: opacity .5s; }
+    .hero.off { opacity: 0; visibility: hidden; }
+    .veil { position: fixed; inset: 0; background: #0b0d17; opacity: 0; pointer-events: none; z-index: 1; transition: opacity .5s; }
+    .veil.on { opacity: 1; transition: opacity .5s ease .5s; }
+    .history > * { position: fixed; z-index: 2; }
+    .history .head { inset-block-start: 56px; inset-inline-start: 24px; display: flex; gap: 8px; }
+    .history .card { inset-block-start: 56px; inset-inline-end: 24px; width: min(300px, 80vw); background: rgb(17 21 42 / .92);
+      border: 1px solid #2b3154; border-radius: 12px; padding: 12px 16px; }
+    .history .card h2 { font-size: 18px; margin: 4px 0; }
+    .history .card h3, .history .card p { margin: 0; }
+    .history .timeline { inset-inline: 24px; inset-block-end: 24px; display: flex; justify-content: space-between; gap: 8px;
+      border-block-start: 2px solid #39406b; padding-block-start: 12px; }
+    .history .timeline button.on { border-color: #ff6b81; background: #2a1220; }
+  </style>
+</head>
+<body>
+  <canvas class="stage"></canvas>
+  <nav><a href="#">methodonous</a><a href="#map">карта</a><a class="tag" href="../index.html">B: один мир</a></nav>
+  <div class="hero">
+    <h1>methodonous</h1>
+    <a class="btn" href="#map">Открыть карту знаний</a>
+  </div>
+  <div class="hint" hidden>Крути мышью. Оранжевые узлы открывают статьи, зелёный открывает сцену.</div>
+  <div class="veil"></div>
+  <aside class="panel"><div class="bar"><button class="expand"></button></div><article></article></aside>
+  <script type="module">
+    import { THREE, createStage, buildHero, buildGraph, interact, toast, mountArticle } from '../shared.js';
+    const canvas = document.querySelector('canvas');
+    const panel = document.querySelector('.panel');
+    const stage = createStage(canvas);
+    const hero = buildHero();
+    const { group, meshes } = buildGraph();
+    const GRAPH_Z = -40;
+    const SCENE_Z = -100;
+    const historyNode = meshes.find((m) => m.userData.id === 'history');
+    historyNode.material.color.set(0x7ee2a8);
+    const veil = document.querySelector('.veil');
+    group.position.z = GRAPH_Z;
+    stage.scene.add(hero, group);
+
+    const route = () => {
+      const hash = location.hash.slice(1);
+      if (hash.startsWith('note/')) {
+        const [, id, mode] = hash.split('/');
+        return { view: 'note', id, full: mode === 'full' };
+      }
+      if (hash === 'scene/history') return { view: 'scene' };
+      return { view: hash === 'map' ? 'map' : 'home' };
+    };
+
+    // Camera position and look-at point for the current route.
+    const target = () => {
+      const r = route();
+      if (r.view === 'home') return [new THREE.Vector3(0, -0.6, 9), new THREE.Vector3(0, -0.6, 0)];
+      if (r.view === 'map') return [new THREE.Vector3(0, 0, GRAPH_Z + 13), new THREE.Vector3(0, 0, GRAPH_Z)];
+      if (r.view === 'scene') return [new THREE.Vector3(0, -0.3, SCENE_Z + 8), new THREE.Vector3(0, -0.3, SCENE_Z)];
+      group.updateMatrixWorld(true);
+      const node = meshes.find((m) => m.userData.id === r.id).getWorldPosition(new THREE.Vector3());
+      // Look to the right of the node so it stays visible beside the panel.
+      const side = window.innerWidth > 900 ? 2.2 : 0;
+      const look = node.clone().add(new THREE.Vector3(side, 0, 0));
+      return [look.clone().add(new THREE.Vector3(0, 0, 5.5)), look];
+    };
+
+    const DURATION = 1.4;
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+    let [pos, look] = target();
+    let flight = null;
+
+    // The nested scene is downloaded on entry and thrown away on exit.
+    let nested = null;
+    let entering = 0;
+    const loadScene = async () => {
+      const ticket = ++entering;
+      const { createHistoryScene } = await import('./history.js');
+      const created = await createHistoryScene(canvas);
+      if (ticket !== entering) return created.dispose();
+      nested = created;
+      nested.group.position.z = SCENE_Z;
+      stage.scene.add(nested.group);
+    };
+    const unloadScene = () => {
+      entering++;
+      if (!nested) return;
+      stage.scene.remove(nested.group);
+      nested.dispose();
+      nested = null;
+    };
+    const fly = (toPos, toLook, duration = DURATION, done) => {
+      flight = { t: 0, fromPos: pos.clone(), fromLook: look.clone(), toPos, toLook, duration, done };
+    };
+
+    const expand = panel.querySelector('.expand');
+    expand.addEventListener('click', () => {
+      const r = route();
+      location.hash = r.full ? `note/${r.id}` : `note/${r.id}/full`;
+    });
+
+    // Keep the mounted article when only the reading mode changes, so widget state survives.
+    let mounted = null;
+    const apply = () => {
+      const r = route();
+      document.querySelector('.hero').classList.toggle('off', r.view !== 'home');
+      document.querySelector('.hint').hidden = r.view !== 'map';
+      panel.classList.toggle('open', r.view === 'note');
+      panel.classList.toggle('full', Boolean(r.full));
+      document.body.classList.toggle('reading', Boolean(r.full));
+      expand.textContent = r.full ? '→ Свернуть к карте' : '← Читать как статью';
+      if (r.view === 'note' && mounted !== r.id) {
+        mountArticle(panel.querySelector('article'), r.id);
+        panel.scrollTop = 0;
+        mounted = r.id;
+      }
+    };
+
+    let shown = route().view;
+    window.addEventListener('hashchange', () => {
+      const view = route().view;
+      const [toPos, toLook] = target();
+      veil.classList.remove('on');
+      if (view === 'scene' && shown !== 'scene') {
+        // Dive into the node, then reveal the new scene behind the veil.
+        group.updateMatrixWorld(true);
+        const node = historyNode.getWorldPosition(new THREE.Vector3());
+        veil.classList.add('on');
+        fly(node.clone().add(new THREE.Vector3(0, 0, 0.6)), node, 1.1, () => {
+          pos = toPos.clone().add(new THREE.Vector3(0, 0, 7));
+          look = toLook.clone();
+          loadScene().then(() => {
+            if (route().view !== 'scene') return;
+            veil.classList.remove('on');
+            fly(toPos, toLook);
+          });
+        });
+      } else {
+        if (shown === 'scene') {
+          unloadScene();
+          [pos, look] = [toPos.clone().add(new THREE.Vector3(0, 0, -6)), toLook.clone()];
+        }
+        fly(toPos, toLook);
+      }
+      shown = view;
+      apply();
+    });
+    window.addEventListener('resize', () => { if (!flight) [pos, look] = target(); });
+
+    stage.onFrame((dt) => {
+      hero.userData.tick(dt);
+      nested?.tick(dt);
+      if (route().view === 'map' && !flight) group.rotation.y += dt * 0.05;
+      if (flight) {
+        const f = flight;
+        f.t = Math.min(f.t + dt / f.duration, 1);
+        const k = ease(f.t);
+        pos = f.fromPos.clone().lerp(f.toPos, k);
+        look = f.fromLook.clone().lerp(f.toLook, k);
+        if (f.t === 1) {
+          flight = null;
+          f.done?.();
+        }
+      }
+      stage.camera.position.copy(pos);
+      stage.camera.lookAt(look);
+    });
+
+    interact(canvas, stage.camera, group, meshes, {
+      isActive: () => route().view === 'map',
+      onPick: (node) => {
+        if (node.userData.id === 'history') location.hash = 'scene/history';
+        else if (node.userData.article) location.hash = `note/${node.userData.id}`;
+        else toast('Заметки пока нет');
+      },
+    });
+
+    apply();
+    if (shown === 'scene') loadScene();
+  </script>
+</body>
+</html>
