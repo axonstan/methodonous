@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+out-*/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+public/content-assets/
+public/data/
+.env
+.DS_Store
+# Obsidian keeps personal settings inside the vault
+.obsidian/
+
+# Versions deployed on this machine
+.deploy/
