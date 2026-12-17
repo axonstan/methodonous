@@ -1,0 +1,47 @@
+import { MAP_RADIUS } from '../content/layout.ts';
+
+export type Point = [number, number, number];
+export type View = { kind: 'home' } | { kind: 'map' } | { kind: 'focus'; point: Point };
+
+/** Inside a scene the scene itself says where the camera stands. */
+export type SceneView = { kind: 'scene'; point: Point; camera: (aspect: number) => { distance: number; x: number; y: number } };
+
+export const FOV = 50;
+/** The home composition sits in front of the map: flying there crosses the world. */
+export const HOME_CENTER: Point = [0, 0, 60];
+const HOME_DISTANCE = 9;
+const FOCUS_DISTANCE = 9;
+
+const halfTan = Math.tan((FOV * Math.PI) / 360);
+/** Distance at which a sphere of this radius fits the narrower side of the screen. */
+const fit = (radius: number, aspect: number) => radius / (halfTan * Math.min(1, aspect));
+
+export function cameraPose(view: View, { aspect, zoom }: { aspect: number; zoom: number }) {
+  const target: Point = view.kind === 'home' ? HOME_CENTER : view.kind === 'focus' ? view.point : [0, 0, 0];
+  const distance =
+    view.kind === 'home'
+      ? Math.max(HOME_DISTANCE, fit(3.2, aspect))
+      : (view.kind === 'focus' ? FOCUS_DISTANCE : fit(MAP_RADIUS * 1.15, aspect)) / zoom;
+  return { target, position: [target[0], target[1], target[2] + distance] as Point };
+}
+
+export const NARROW = 720;
+
+/** Width of the article panel; the CSS of `.article-frame[data-mode='panel']` matches it. */
+export const panelWidth = (viewport: number) => (viewport < NARROW ? 0 : Math.min(viewport * 0.46, 576));
+
+/** How far to move the picture so that its centre is in the middle of the free area. */
+export function panelShift(viewport: number, rtl: boolean) {
+  const shift = Math.round(panelWidth(viewport) / 2);
+  return rtl && shift ? -shift : shift;
+}
+
+/** Width of the topic list beside the map, and its height as a sheet on a narrow screen. */
+export const LIST_WIDTH = 288;
+export const SHEET_HEIGHT = 0.35;
+
+/** How far to move the picture of the map away from the topic list. */
+export function sheetShift({ width, height }: { width: number; height: number }, rtl: boolean) {
+  if (width < NARROW) return { x: 0, y: Math.round((height * SHEET_HEIGHT) / 2) };
+  return { x: (rtl ? 1 : -1) * (LIST_WIDTH / 2), y: 0 };
+}

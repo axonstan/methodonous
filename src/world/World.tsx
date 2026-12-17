@@ -1,0 +1,196 @@
+'use client';
+
+import { Canvas } from '@react-three/fiber';
+import Link from 'next/link';
+import { useLocale } from 'next-intl';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { direction, type Locale } from '@/config/languages';
+import { useDocumentHidden, useMediaQuery, useThemeColors } from './browser';
+import { FOV, HOME_CENTER, type SceneView, type View } from './camera';
+import { dragTracker } from './gesture';
+import { Graph } from './Graph';
+import { Hero } from './Hero';
+import { Rig, type Controls } from './Rig';
+import { SceneAnchor } from './SceneAnchor';
+import { useScene } from './scene-host';
+import { useWorld } from './WorldContext';
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+export default function World() {
+  const { data, route, mode, sceneTopic, scene: input, openTopic } = useWorld();
+  const { scene, update } = useScene(input);
+  const locale = useLocale() as Locale;
+  const colors = useThemeColors();
+  const still = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const hidden = useDocumentHidden();
+  const [ready, setReady] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const labels = useRef(new Map<string, HTMLButtonElement>());
+  const controls = useRef<Controls>({ yaw: 0, pitch: 0, zoom: 1 });
+  const drag = useRef(dragTracker());
+  const dragged = useRef(false);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+
+  const focus = route.kind === 'topic' ? data.nodes.find((node) => node.slug === route.slug) : undefined;
+  const inside = scene?.controls;
+  const view = useMemo<View | SceneView>(() => {
+    if (!focus) return { kind: route.kind === 'home' ? 'home' : 'map' };
+    if (inside) return { kind: 'scene', point: focus.position, camera: inside.camera };
+    return { kind: 'focus', point: focus.position };
+  }, [focus, inside, route.kind]);
+  // A full screen article covers the world: nothing is drawn under it.
+  const covered = route.kind === 'topic' && mode === 'full' && !sceneTopic;
+  const onMap = view.kind !== 'home';
+
+  const zoomBy = useCallback(
+    (factor: number) => {
+      if (inside) {
+        inside.zoomBy(factor);
+        update({ zoom: inside.zoom });
+      } else {
+        controls.current.zoom = clamp(controls.current.zoom * factor, 0.5, 2.5);
+      }
+    },
+    [inside, update],
+  );
+
+  useEffect(() => {
+    const element = root.current!;
+    const onWheel = (event: WheelEvent) => {
+      // Text panels of a scene scroll as usual.
+      if ((event.target as Element).closest('.scene-panel')) return;
+      event.preventDefault();
+      zoomBy(Math.exp(-event.deltaY * 0.0015));
+    };
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, [zoomBy]);
+
+  const spread = () => {
+    const [a, b] = [...pointers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  return (
+    <div
+      ref={root}
+      className="world"
+      data-view={view.kind}
+      data-focus={focus?.slug}
+      data-ready={ready || undefined}
+      onPointerDown={(event) => {
+        pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        dragged.current = false;
+        drag.current.start(event.clientX, event.clientY);
+      }}
+      onPointerMove={(event) => {
+        if (!pointers.current.has(event.pointerId) || !onMap) return;
+        if (pointers.current.size === 2) {
+          const before = spread();
+          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          zoomBy(spread() / before);
+          dragged.current = true;
+          return;
+        }
+        pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        const step = drag.current.move(event.clientX, event.clientY);
+        if (!step) return;
+        dragged.current = true;
+        // Capture only once it is a drag, otherwise a click would lose its button.
+        event.currentTarget.setPointerCapture(event.pointerId);
+        if (inside) {
+          inside.drag(step.dx, step.dy);
+          return;
+        }
+        controls.current.yaw += step.dx * 0.006;
+        controls.current.pitch = clamp(controls.current.pitch + step.dy * 0.004, -1.2, 1.2);
+      }}
+      onPointerUp={(event) => {
+        pointers.current.delete(event.pointerId);
+        drag.current.end();
+        inside?.release();
+      }}
+      onPointerCancel={(event) => {
+        pointers.current.delete(event.pointerId);
+        drag.current.end();
+      }}
+      onClickCapture={(event) => {
+        if (dragged.current) event.stopPropagation();
+      }}
+    >
+      <Canvas
+        aria-hidden="true"
+        dpr={[1, 1.75]}
+        frameloop={covered || hidden ? 'never' : 'always'}
+        camera={{ fov: FOV, near: 0.1, far: 300, position: [HOME_CENTER[0], HOME_CENTER[1], HOME_CENTER[2] + 9] }}
+        onCreated={() => setReady(true)}
+      >
+        {colors.bg && (
+          <>
+            <fog attach="fog" args={[colors.bg, 60, 140]} />
+            <Rig view={view} rtl={direction(locale) === 'rtl'} controls={controls} still={still} />
+            <Hero colors={colors} still={still} />
+            <Graph
+              data={data}
+              colors={colors}
+              controls={controls}
+              labels={labels}
+              hidden={view.kind === 'scene'}
+              onPick={(slug) => !dragged.current && onMap && openTopic(slug)}
+            />
+            {scene?.module && focus && (
+              <SceneAnchor point={focus.position} controls={controls}>
+                <scene.module.Scene
+                  events={scene.input.events}
+                  state={scene.state}
+                  update={update}
+                  controls={scene.controls!}
+                  colors={colors}
+                  still={still}
+                />
+              </SceneAnchor>
+            )}
+          </>
+        )}
+      </Canvas>
+      {/* Pointer targets and captions; keyboard and screen readers use the topic list. */}
+      <div className="world-labels" aria-hidden="true">
+        {data.nodes.map((node) => (
+          <button
+            key={node.slug}
+            type="button"
+            tabIndex={-1}
+            className="world-label"
+            data-slug={node.slug}
+            data-state={node.state}
+            ref={(element) => {
+              if (element) labels.current.set(node.slug, element);
+              else labels.current.delete(node.slug);
+            }}
+            onClick={() => openTopic(node.slug)}
+          >
+            <bdi>{node.title}</bdi>
+            {node.state === 'untranslated' && <span className="tag">RU</span>}
+          </button>
+        ))}
+      </div>
+      {scene?.module && (
+        <scene.module.Overlay
+          events={scene.input.events}
+          labels={scene.input.labels}
+          mapHref={`/${locale}/knowledge`}
+          state={scene.state}
+          update={update}
+          controls={scene.controls!}
+        />
+      )}
+      {scene?.failed && (
+        <div className="scene-card">
+          <p role="alert">{scene.input.labels.failed}</p>
+          <Link href={`/${locale}/knowledge`}>{scene.input.labels.toMap}</Link>
+        </div>
+      )}
+    </div>
+  );
+}
