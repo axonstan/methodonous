@@ -26,17 +26,20 @@ export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Prom
 
 export default async function LocaleLayout({ children, params }: LayoutProps<'/[lang]'>) {
   const locale = await pageLocale(params);
-  const { notes, edges, positions } = getSite();
+  const { notes, edges, views } = getSite();
+  const sections = new Set(notes.map((note) => note.parent));
   const topicLocales = Object.fromEntries(notes.map((note) => [note.slug, note.locales]));
   const map: MapData = {
-    edges,
-    nodes: notes.map((note) => {
+    ...views,
+    links: edges,
+    topics: notes.map((note) => {
       const translated = note.locales.includes(locale);
       return {
         slug: note.slug,
         title: (translated ? note.texts[locale]! : note.texts.ru).title,
         state: !translated ? 'untranslated' : note.scene ? 'scene' : 'article',
-        position: positions[note.slug],
+        section: sections.has(note.slug),
+        parent: note.parent,
       };
     }),
   };

@@ -39,6 +39,8 @@ export function panelShift(viewport: number, rtl: boolean) {
 /** Width of the topic list beside the map, and its height as a sheet on a narrow screen. */
 export const LIST_WIDTH = 288;
 export const SHEET_HEIGHT = 0.35;
+/** Room a caption needs above and below the map, where the list of topics is a sheet under it. */
+const CAPTION = 24;
 
 /** How far to move the picture of the map away from the topic list. */
 export function sheetShift({ width, height }: { width: number; height: number }, rtl: boolean) {
@@ -53,6 +55,6 @@ export function sheetShift({ width, height }: { width: number; height: number },
 export function mapAspect({ width, height }: { width: number; height: number }) {
   const narrow = width < NARROW;
   const freeWidth = width - (narrow ? 0 : LIST_WIDTH);
-  const freeHeight = height * (narrow ? 1 - SHEET_HEIGHT : 1);
+  const freeHeight = narrow ? height * (1 - SHEET_HEIGHT) - 2 * CAPTION : height;
   return Math.min(freeWidth, freeHeight) / height;
 }

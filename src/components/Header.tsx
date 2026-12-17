@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { SITE_NAME } from '@/config/site';
 import type { Locale } from '@/config/languages';
+import { allHref } from '@/world/route';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -22,7 +23,7 @@ export function Header({ locales, topicLocales }: { locales: Locale[]; topicLoca
       <nav aria-label={t('nav')}>
         <Link
           href={map}
-          aria-current={pathname === map ? 'page' : pathname.startsWith(`${map}/`) ? 'true' : undefined}
+          aria-current={pathname === map ? 'page' : pathname.startsWith(`${map}/`) || pathname === allHref(locale) ? 'true' : undefined}
         >
           {t('map')}
         </Link>

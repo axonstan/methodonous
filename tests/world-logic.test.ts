@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { MAP_RADIUS } from '@/content/layout';
 import { cameraPose, FOV, LIST_WIDTH, mapAspect, NARROW, panelShift, SHEET_HEIGHT } from '@/world/camera';
 import { dragTracker } from '@/world/gesture';
-import { parseRoute } from '@/world/route';
+import { allHref, mapHref, parseRoute } from '@/world/route';
+import { ALL, type MapData, viewFor } from '@/world/data';
 
 test('the address tells which screen is shown', () => {
   expect(parseRoute('/ru')).toEqual({ kind: 'home' });
@@ -78,4 +79,64 @@ test('the whole map fits in what the topic list leaves free, whatever the window
     };
     expect(reach, `${size.width}x${size.height}`).toBeLessThan(Math.min(free.width, free.height) / 2);
   }
+});
+
+test('a section and the view of all topics have addresses of their own', () => {
+  expect(parseRoute('/ru/knowledge/statistics/map')).toEqual({ kind: 'map', section: 'statistics' });
+  expect(parseRoute('/ru/all-topics')).toEqual({ kind: 'map', all: true });
+  // A topic may well be called "map".
+  expect(parseRoute('/ru/knowledge/map')).toEqual({ kind: 'topic', slug: 'map' });
+  expect(mapHref('ru')).toBe('/ru/knowledge');
+  expect(mapHref('ru', 'statistics')).toBe('/ru/knowledge/statistics/map');
+  expect(allHref('he')).toBe('/he/all-topics');
+});
+
+// math { statistics { p-value }, derivative }, ml
+const nodes = (...slugs: string[]) => ({ nodes: slugs.map((slug) => ({ slug, ghost: false, position: [0, 0, 0] as [number, number, number] })), edges: [] });
+const DATA: MapData = {
+  topics: [
+    { slug: 'derivative', title: '', state: 'article', section: false, parent: 'math' },
+    { slug: 'math', title: '', state: 'article', section: true },
+    { slug: 'ml', title: '', state: 'article', section: false },
+    { slug: 'p-value', title: '', state: 'article', section: false, parent: 'statistics' },
+    { slug: 'statistics', title: '', state: 'article', section: true, parent: 'math' },
+  ],
+  links: [],
+  levels: {
+    '': nodes('math', 'ml'),
+    math: nodes('derivative', 'statistics'),
+    statistics: { ...nodes('p-value'), nodes: [...nodes('p-value').nodes, { slug: 'derivative', ghost: true, position: [1, 0, 0] }] },
+  },
+  all: nodes('derivative', 'ml', 'p-value'),
+};
+const at = (path: string) => parseRoute(path);
+
+test('a map address shows its own view', () => {
+  expect(viewFor(DATA, at('/ru/knowledge'), 'math')).toBe('');
+  expect(viewFor(DATA, at('/ru/knowledge/math/map'))).toBe('math');
+  expect(viewFor(DATA, at('/ru/all-topics'))).toBe(ALL);
+  expect(viewFor(DATA, at('/ru/knowledge/nowhere/map'))).toBe('');
+});
+
+test('beside an article the view stays while it holds the node of the topic', () => {
+  expect(viewFor(DATA, at('/ru/knowledge/p-value'), ALL)).toBe(ALL);
+  expect(viewFor(DATA, at('/ru/knowledge/statistics'), 'math')).toBe('math');
+});
+
+test('otherwise the level of the topic is shown beside it', () => {
+  // Opened by its address, nothing was shown before.
+  expect(viewFor(DATA, at('/ru/knowledge/p-value'))).toBe('statistics');
+  // A neighbour drawn muted is not the node of the topic on its own level.
+  expect(viewFor(DATA, at('/ru/knowledge/derivative'), 'statistics')).toBe('math');
+  // A section read from inside itself lies one level up.
+  expect(viewFor(DATA, at('/ru/knowledge/statistics'), 'statistics')).toBe('math');
+  expect(viewFor(DATA, at('/ru/knowledge/math'), ALL)).toBe('');
+});
+
+test('on a narrow screen there is room for a caption under the lowest node', () => {
+  const size = { width: 360, height: 581 };
+  const distance = cameraPose({ kind: 'map' }, { aspect: mapAspect(size), zoom: 1 }).position[2];
+  const reach = (MAP_RADIUS * (size.height / 2)) / (distance * Math.tan((FOV * Math.PI) / 360));
+  // The caption hangs below its node, and the list of topics starts under the free area.
+  expect((size.height * (1 - SHEET_HEIGHT)) / 2 - reach).toBeGreaterThanOrEqual(44);
 });

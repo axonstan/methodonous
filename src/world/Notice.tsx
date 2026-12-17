@@ -10,7 +10,7 @@ export function Notice() {
   const { notice, closeNotice, data } = useWorld();
   const t = useTranslations('noTranslation');
   const close = useRef<HTMLButtonElement>(null);
-  const node = data.nodes.find((item) => item.slug === notice);
+  const node = data.topics.find((topic) => topic.slug === notice);
 
   useEffect(() => {
     if (!node) return;

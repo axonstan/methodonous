@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { LOCALE_NAMES, type Locale } from '@/config/languages';
+import { parseRoute } from '@/world/route';
 
 export function LanguageSwitcher({
   locales,
@@ -15,9 +16,10 @@ export function LanguageSwitcher({
   const current = useLocale();
   const pathname = usePathname();
   const t = useTranslations('header');
-  const [, , section, slug] = pathname.split('/');
+  const route = parseRoute(pathname);
   const rest = pathname.split('/').slice(2).join('/');
-  const translated = section === 'knowledge' && slug ? topicLocales[slug] : undefined;
+  // A level of the map opens in any language: only an article needs a translation.
+  const translated = route.kind === 'topic' ? topicLocales[route.slug] : undefined;
 
   // With one language there is nothing to switch.
   if (locales.length < 2) return null;

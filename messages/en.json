@@ -15,7 +15,14 @@
   "map": {
     "title": "Knowledge map",
     "topics": "Topics",
-    "linked": "Linked:"
+    "linked": "Linked:",
+    "path": "Path",
+    "top": "All sections",
+    "views": "Map view",
+    "bySections": "By section",
+    "allTopics": "All topics",
+    "overview": "Section article",
+    "article": "article"
   },
   "notFound": {
     "title": "Page not found",

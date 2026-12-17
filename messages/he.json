@@ -15,7 +15,14 @@
   "map": {
     "title": "מפת הידע",
     "topics": "נושאים",
-    "linked": "קשור:"
+    "linked": "קשור:",
+    "path": "נתיב",
+    "top": "כל המדורים",
+    "views": "תצוגת המפה",
+    "bySections": "לפי מדורים",
+    "allTopics": "כל הנושאים",
+    "overview": "מאמר המדור",
+    "article": "מאמר"
   },
   "notFound": {
     "title": "הדף לא נמצא",

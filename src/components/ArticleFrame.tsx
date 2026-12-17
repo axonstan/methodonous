@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useLayoutEffect, useRef } from 'react';
+import { levelOf } from '@/world/data';
+import { mapHref } from '@/world/route';
 import { useWorld, type Mode } from '@/world/WorldContext';
 
 /** The same article as a panel beside the map or as a full page: only the frame changes. */
 export function ArticleFrame({ children }: { children: React.ReactNode }) {
   const world = useWorld();
-  const { visited, enabled, setMode } = world;
+  const { data, route, visited, enabled, setMode } = world;
   // Without the 3D world there is nothing to stand beside.
   const mode = enabled ? world.mode : 'full';
   const locale = useLocale();
@@ -51,7 +53,7 @@ export function ArticleFrame({ children }: { children: React.ReactNode }) {
             </button>
           )
         )}
-        <Link href={`/${locale}/knowledge`}>{t('toMap')}</Link>
+        <Link href={mapHref(locale, route.kind === 'topic' ? levelOf(data, route.slug) : undefined)}>{t('toMap')}</Link>
       </div>
       {children}
     </div>

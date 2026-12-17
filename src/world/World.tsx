@@ -7,10 +7,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { direction, type Locale } from '@/config/languages';
 import { useDocumentHidden, useMediaQuery, useThemeColors } from './browser';
 import { FOV, HOME_CENTER, type SceneView, type View } from './camera';
+import { levelOf, placedView } from './data';
 import { dragTracker } from './gesture';
 import { Graph } from './Graph';
 import { Hero } from './Hero';
 import { Rig, type Controls } from './Rig';
+import { mapHref } from './route';
 import { SceneAnchor } from './SceneAnchor';
 import { useScene } from './scene-host';
 import { useWorld } from './WorldContext';
@@ -18,7 +20,7 @@ import { useWorld } from './WorldContext';
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export default function World() {
-  const { data, route, mode, sceneTopic, scene: input, openTopic } = useWorld();
+  const { data, route, view: map, mode, sceneTopic, scene: input, openNode } = useWorld();
   const { scene, update } = useScene(input);
   const locale = useLocale() as Locale;
   const colors = useThemeColors();
@@ -32,7 +34,13 @@ export default function World() {
   const dragged = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
 
-  const focus = route.kind === 'topic' ? data.nodes.find((node) => node.slug === route.slug) : undefined;
+  const { nodes, edges } = useMemo(() => {
+    const topics = new Map(data.topics.map((topic) => [topic.slug, topic]));
+    const placed = placedView(data, map);
+    return { nodes: placed.nodes.map((node) => ({ ...topics.get(node.slug)!, ...node })), edges: placed.edges };
+  }, [data, map]);
+  const focus = route.kind === 'topic' ? nodes.find((node) => node.slug === route.slug && !node.ghost) : undefined;
+  const back = mapHref(locale, route.kind === 'topic' ? levelOf(data, route.slug) : undefined);
   const inside = scene?.controls;
   const view = useMemo<View | SceneView>(() => {
     if (!focus) return { kind: route.kind === 'home' ? 'home' : 'map' };
@@ -78,6 +86,7 @@ export default function World() {
       className="world"
       data-view={view.kind}
       data-focus={focus?.slug}
+      data-map={map}
       data-ready={ready || undefined}
       // Seen before the panels of a scene stop the press: every new press starts clean.
       onPointerDownCapture={() => {
@@ -136,12 +145,15 @@ export default function World() {
             <Rig view={view} rtl={direction(locale) === 'rtl'} controls={controls} still={still} />
             <Hero colors={colors} still={still} />
             <Graph
-              data={data}
+              topics={data.topics}
+              nodes={nodes}
+              edges={edges}
+              still={still}
               colors={colors}
               controls={controls}
               labels={labels}
               hidden={view.kind === 'scene'}
-              onPick={(slug) => !dragged.current && onMap && openTopic(slug)}
+              onPick={(slug) => !dragged.current && onMap && openNode(slug)}
             />
             {scene?.module && focus && (
               <SceneAnchor point={focus.position} controls={controls}>
@@ -160,19 +172,21 @@ export default function World() {
       </Canvas>
       {/* Pointer targets and captions; keyboard and screen readers use the topic list. */}
       <div className="world-labels" aria-hidden="true">
-        {data.nodes.map((node) => (
+        {nodes.map((node) => (
           <button
             key={node.slug}
             type="button"
             tabIndex={-1}
             className="world-label"
             data-slug={node.slug}
-            data-state={node.state}
+            data-state={node.state === 'untranslated' ? node.state : node.section ? 'section' : node.state}
+            data-section={node.section || undefined}
+            data-ghost={node.ghost || undefined}
             ref={(element) => {
               if (element) labels.current.set(node.slug, element);
               else labels.current.delete(node.slug);
             }}
-            onClick={() => openTopic(node.slug)}
+            onClick={() => openNode(node.slug)}
           >
             <bdi>{node.title}</bdi>
             {node.state === 'untranslated' && <span className="tag">RU</span>}
@@ -183,7 +197,7 @@ export default function World() {
         <scene.module.Overlay
           events={scene.input.events}
           labels={scene.input.labels}
-          mapHref={`/${locale}/knowledge`}
+          mapHref={back}
           state={scene.state}
           update={update}
           controls={scene.controls!}
@@ -192,7 +206,7 @@ export default function World() {
       {scene?.failed && (
         <div className="scene-card">
           <p role="alert">{scene.input.labels.failed}</p>
-          <Link href={`/${locale}/knowledge`}>{scene.input.labels.toMap}</Link>
+          <Link href={back}>{scene.input.labels.toMap}</Link>
         </div>
       )}
     </div>
