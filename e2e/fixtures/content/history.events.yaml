@@ -1,0 +1,15 @@
+- year: 1453
+  lat: 41.01
+  lon: 28.98
+  title: { ru: Падение Константинополя, en: Fall of Constantinople }
+  text: { ru: Османы берут город., en: The Ottomans take the city. }
+- year: -753
+  lat: 41.9
+  lon: 12.5
+  title: { ru: Основание Рима, en: Founding of Rome }
+  text: { ru: Город на Тибре., en: A city on the Tiber. }
+- year: 1961
+  lat: 45.96
+  lon: 63.3
+  title: { ru: Человек в космосе, en: A human in space }
+  text: { ru: Старт с Байконура., en: Launch from Baikonur. }

@@ -1,0 +1,19 @@
+# Serves the two test builds with the same Caddyfile as production.
+name: methodonous-e2e
+
+x-caddy: &caddy
+  image: caddy:2-alpine
+
+services:
+  site:
+    <<: *caddy
+    ports: ['127.0.0.1:4173:80']
+    volumes:
+      - ../out:/srv:ro
+      - ../Caddyfile:/etc/caddy/Caddyfile:ro
+  site-without-hebrew:
+    <<: *caddy
+    ports: ['127.0.0.1:4174:80']
+    volumes:
+      - ../out-without-he:/srv:ro
+      - ../Caddyfile:/etc/caddy/Caddyfile:ro
