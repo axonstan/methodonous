@@ -1,0 +1,44 @@
+{
+  "site": {
+    "description": "A knowledge map with explaining visualizations"
+  },
+  "header": {
+    "nav": "Sections",
+    "map": "Knowledge map",
+    "language": "Language",
+    "noTranslation": "not translated"
+  },
+  "home": {
+    "tagline": "Knowledge as a connected world: walk through it and try things yourself.",
+    "openMap": "Open the knowledge map"
+  },
+  "map": {
+    "title": "Knowledge map",
+    "topics": "Topics",
+    "linked": "Linked:"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "To the home page"
+  },
+  "theme": {
+    "light": "Light theme",
+    "dark": "Dark theme"
+  },
+  "noTranslation": {
+    "title": "No translation",
+    "text": "This topic is not translated into English. There is a Russian version.",
+    "readRussian": "Read in Russian",
+    "toMap": "To the map"
+  },
+  "article": {
+    "expand": "Full screen",
+    "collapse": "Back to panel",
+    "toMap": "To the map"
+  },
+  "viz": {
+    "loading": "The visualization is loading…",
+    "failed": "The visualization does not work. The rest of the article is available.",
+    "note": "There is an interactive visualization here. It needs JavaScript."
+  }
+}
