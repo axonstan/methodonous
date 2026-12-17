@@ -45,3 +45,14 @@ export function sheetShift({ width, height }: { width: number; height: number },
   if (width < NARROW) return { x: 0, y: Math.round((height * SHEET_HEIGHT) / 2) };
   return { x: (rtl ? 1 : -1) * (LIST_WIDTH / 2), y: 0 };
 }
+
+/**
+ * The aspect to fit the map with: the shorter side of what the topic list leaves
+ * free, against the height of the screen, which sets the scale of the picture.
+ */
+export function mapAspect({ width, height }: { width: number; height: number }) {
+  const narrow = width < NARROW;
+  const freeWidth = width - (narrow ? 0 : LIST_WIDTH);
+  const freeHeight = height * (narrow ? 1 - SHEET_HEIGHT : 1);
+  return Math.min(freeWidth, freeHeight) / height;
+}

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { cameraPose, panelShift } from '@/world/camera';
+import { MAP_RADIUS } from '@/content/layout';
+import { cameraPose, FOV, LIST_WIDTH, mapAspect, NARROW, panelShift, SHEET_HEIGHT } from '@/world/camera';
 import { dragTracker } from '@/world/gesture';
 import { parseRoute } from '@/world/route';
 
@@ -58,4 +59,23 @@ test('the view moves away from the panel, mirrored right to left', () => {
   expect(panelShift(1200, true)).toBe(-276);
   expect(panelShift(2000, false)).toBe(288);
   expect(panelShift(375, false)).toBe(0);
+});
+
+test('the whole map fits in what the topic list leaves free, whatever the window', () => {
+  for (const size of [
+    { width: 1440, height: 800 },
+    { width: 860, height: 841 },
+    { width: 720, height: 900 },
+    { width: 360, height: 581 },
+  ]) {
+    const narrow = size.width < NARROW;
+    const distance = cameraPose({ kind: 'map' }, { aspect: mapAspect(size), zoom: 1 }).position[2];
+    // How far from the middle a topic on the edge of the map is drawn, in pixels.
+    const reach = (MAP_RADIUS * (size.height / 2)) / (distance * Math.tan((FOV * Math.PI) / 360));
+    const free = {
+      width: size.width - (narrow ? 0 : LIST_WIDTH),
+      height: size.height * (narrow ? 1 - SHEET_HEIGHT : 1),
+    };
+    expect(reach, `${size.width}x${size.height}`).toBeLessThan(Math.min(free.width, free.height) / 2);
+  }
 });

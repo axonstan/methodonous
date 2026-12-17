@@ -3,7 +3,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { Euler, type PerspectiveCamera, Vector3 } from 'three';
-import { cameraPose, panelShift, type SceneView, sheetShift, type View } from './camera';
+import { cameraPose, mapAspect, panelShift, type SceneView, sheetShift, type View } from './camera';
 
 export interface Controls {
   yaw: number;
@@ -48,7 +48,8 @@ export function Rig({
       ({ x, y } = sheet);
     } else {
       const goal: View = view.kind === 'focus' ? { kind: 'focus', point: turned(view.point) } : view;
-      pose = cameraPose(goal, { aspect: size.width / size.height, zoom: view.kind === 'home' ? 1 : zoom });
+      const aspect = view.kind === 'map' ? mapAspect(size) : size.width / size.height;
+      pose = cameraPose(goal, { aspect, zoom: view.kind === 'home' ? 1 : zoom });
       // Keep the picture in the middle of what the panel or the topic list leaves free.
       if (view.kind === 'focus') x = panelShift(size.width, rtl);
       if (view.kind === 'map') ({ x, y } = sheet);
