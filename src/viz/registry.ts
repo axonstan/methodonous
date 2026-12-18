@@ -25,4 +25,6 @@ export const VIZ: Record<VizId, () => Promise<{ default: ComponentType<VizProps>
   variance: () => import('./variance/Variance'),
   skewness: () => import('./skewness/Skewness'),
   kurtosis: () => import('./kurtosis/Kurtosis'),
+  lln: () => import('./lln/Lln'),
+  clt: () => import('./clt/Clt'),
 };
