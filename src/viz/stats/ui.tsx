@@ -8,16 +8,19 @@ export function Plot({
   children,
   className,
   svgRef,
+  interactive,
 }: {
   scale: Scale;
   label: string;
   children: ReactNode;
   className?: string;
   svgRef?: Ref<SVGSVGElement>;
+  /** The chart holds focusable parts, so it is a group: an image may not contain controls. */
+  interactive?: boolean;
 }) {
   return (
     <div className={className ? `plot ${className}` : 'plot'}>
-      <svg ref={svgRef} viewBox={`0 0 ${scale.width} ${scale.height}`} direction="ltr" role="img" aria-label={label}>
+      <svg ref={svgRef} viewBox={`0 0 ${scale.width} ${scale.height}`} direction="ltr" role={interactive ? 'group' : 'img'} aria-label={label}>
         {children}
       </svg>
     </div>

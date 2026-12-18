@@ -25,6 +25,9 @@ function Anchor({ href = '', children, ...props }: React.ComponentProps<'a'>) {
   );
 }
 
+/** A code block can be wider than the column: it scrolls, so the keyboard must reach it. */
+const Pre = (props: React.ComponentProps<'pre'>) => <pre tabIndex={0} {...props} />;
+
 const Table = (props: React.ComponentProps<'table'>) => (
   <div className="table-scroll">
     <table {...props} />
@@ -53,6 +56,6 @@ export async function ArticleBody({ tree, locale }: { tree: Root; locale: Locale
     Fragment,
     jsx,
     jsxs,
-    components: { a: Anchor, table: Table, 'viz-slot': Slot } as Partial<Components>,
+    components: { a: Anchor, pre: Pre, table: Table, 'viz-slot': Slot } as Partial<Components>,
   });
 }

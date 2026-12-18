@@ -60,7 +60,7 @@ The same topic in English.
 
 ## Визуализация
 
-Блок кода с языком `viz`. Неизвестный `id` останавливает сборку. Доступны `derivative` и `prompt-injection`.
+Блок кода с языком `viz`. Неизвестный `id` останавливает сборку. Список доступных `id` лежит в `src/viz/ids.ts`: по папке на визуализацию в `src/viz/`.
 
 <!-- example: with-viz.md -->
 ````markdown

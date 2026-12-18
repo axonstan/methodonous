@@ -66,7 +66,7 @@ export function DotBoard({
   };
 
   return (
-    <Plot scale={scale} label={caption} svgRef={svg}>
+    <Plot scale={scale} label={caption} svgRef={svg} interactive>
         {children}
         <XAxis scale={scale} ticks={ticks(0, XMAX, 2)} />
         {xs.map((x, i) => (

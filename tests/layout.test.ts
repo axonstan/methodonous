@@ -3,6 +3,7 @@ import { layoutGraph } from '@/content/layout';
 import { fileURLToPath } from 'node:url';
 import { buildGraph, type Edge } from '@/content/graph';
 import { loadNotes } from '@/content/load';
+import { buildViews, type PlacedView } from '@/content/views';
 
 const slugs = ['derivative', 'history', 'llm', 'math', 'prompt-injection', 'rag'];
 const edges: Edge[] = [['derivative', 'math'], ['llm', 'prompt-injection'], ['llm', 'rag'], ['prompt-injection', 'rag']];
@@ -46,8 +47,11 @@ test('topics stay apart on screen even when some have no links', () => {
   expect(closest(Object.values(positions))).toBeGreaterThan(4);
 });
 
-test('the map of the published notes keeps every label readable', () => {
+test('every screen of the map of the published notes keeps its labels apart', () => {
   const notes = loadNotes(fileURLToPath(new URL('../content/notes', import.meta.url)));
-  const positions = layoutGraph(notes.map((note) => note.slug), buildGraph(notes).edges);
-  expect(closest(Object.values(positions))).toBeGreaterThan(2);
+  const views = buildViews(notes.map((note) => ({ slug: note.slug, parent: note.parent })), buildGraph(notes).edges);
+  const apart = (view: PlacedView) => closest(view.nodes.map((node) => node.position));
+  for (const [section, view] of Object.entries(views.levels)) expect(apart(view), `level "${section}"`).toBeGreaterThan(3);
+  // All leaf topics at once are tight by nature: this is the floor below which labels collide.
+  expect(apart(views.all), 'all leaf topics').toBeGreaterThan(1.5);
 });
