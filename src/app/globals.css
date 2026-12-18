@@ -800,3 +800,212 @@ span.theme-toggle {
     inset-block-end: calc(35% + 0.5rem);
   }
 }
+
+/* Statistics visualizations: charts, controls and readouts shared by src/viz/stats. */
+.stats .plot svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  touch-action: none;
+}
+
+.stats .axis,
+.stats .tick {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.stats .lab,
+.stats .xlab {
+  fill: var(--muted);
+  font: 11px var(--font-mono);
+}
+
+.stats .note {
+  fill: var(--text);
+  font: 12px var(--font-mono);
+}
+
+.stats .curve {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.stats .curve.dash {
+  stroke: var(--muted);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.6;
+}
+
+.stats .hist {
+  fill: var(--text);
+  fill-opacity: 0.72;
+}
+
+.stats .hist.pale {
+  fill-opacity: 0.22;
+}
+
+.stats .theory {
+  fill: none;
+  stroke: var(--text);
+  stroke-dasharray: 3 3;
+  stroke-width: 1.4;
+}
+
+.stats .area1 {
+  fill: var(--text);
+  fill-opacity: 0.12;
+}
+
+.stats .area2 {
+  fill: var(--text);
+  fill-opacity: 0.18;
+}
+
+.stats .area3 {
+  fill: var(--text);
+  fill-opacity: 0.26;
+}
+
+.stats .line {
+  stroke: var(--text);
+  stroke-width: 1.4;
+}
+
+.stats .line.dash {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+}
+
+.stats .path {
+  fill: none;
+  stroke: var(--text);
+  stroke-opacity: 0.6;
+  stroke-width: 1.3;
+}
+
+.stats .band {
+  fill: var(--text);
+  fill-opacity: 0.1;
+}
+
+.stats .dot {
+  fill: var(--bg);
+  stroke: var(--text);
+  stroke-width: 2;
+  cursor: grab;
+}
+
+.stats .dot:focus-visible {
+  outline: none;
+  stroke-width: 4;
+}
+
+.stats .dotp {
+  fill: var(--text);
+}
+
+.stats .dotsm {
+  fill: var(--text);
+  fill-opacity: 0.55;
+}
+
+.stats .ctls {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 0.5rem;
+}
+
+.viz .stats .ctl {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr 4.5rem;
+  gap: 0.6rem;
+  align-items: center;
+  margin-block: 0;
+  font-size: 0.9rem;
+}
+
+.stats .ctl output {
+  font-family: var(--font-mono);
+  text-align: end;
+}
+
+.stats .ctl input {
+  accent-color: var(--accent);
+}
+
+.stats .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-block-start: 0.5rem;
+}
+
+.stats .seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.stats .seg-label {
+  margin-inline-end: 0.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.stats button {
+  padding-block: 0.2rem;
+  padding-inline: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.stats button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.stats .read {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.35rem 0.9rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+}
+
+.stats .read div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-block-end: 1px dotted var(--border);
+}
+
+.stats .read dt {
+  color: var(--muted);
+}
+
+.stats .read dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+
+.stats .hint {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.stats .scroll-x {
+  overflow-x: auto;
+}
+
+@media (max-width: 52rem) {
+  .viz .stats .ctl {
+    grid-template-columns: 7rem 1fr 4rem;
+  }
+}
