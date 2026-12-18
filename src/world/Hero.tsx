@@ -39,7 +39,11 @@ export function Hero({ colors, still }: { colors: ReturnType<typeof useThemeColo
       </mesh>
       <mesh ref={knot}>
         <torusKnotGeometry args={[0.95, 0.26, 160, 24]} />
-        <meshNormalMaterial />
+        <meshBasicMaterial color="#000000" />
+        <mesh scale={1.004}>
+          <torusKnotGeometry args={[0.95, 0.26, 160, 24]} />
+          <meshBasicMaterial color="#ffffff" wireframe />
+        </mesh>
       </mesh>
       <points ref={cloud} geometry={geometry}>
         <pointsMaterial color={colors.node} size={0.05} />
