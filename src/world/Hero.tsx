@@ -2,7 +2,7 @@
 
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import type { Mesh, Points } from 'three';
+import type { Group, Mesh, Points } from 'three';
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { useThemeColors } from './browser';
 import { HOME_CENTER } from './camera';
@@ -16,13 +16,29 @@ function dust(count: number) {
   return new BufferGeometry().setAttribute('position', new BufferAttribute(points, 3));
 }
 
-export function Hero({ colors, still }: { colors: ReturnType<typeof useThemeColors>; still: boolean }) {
+/** How far the visitor has turned the composition by hand. */
+export interface Turn {
+  yaw: number;
+  pitch: number;
+}
+
+export function Hero({
+  colors,
+  still,
+  turn,
+}: {
+  colors: ReturnType<typeof useThemeColors>;
+  still: boolean;
+  turn: React.RefObject<Turn>;
+}) {
+  const hand = useRef<Group>(null);
   const shell = useRef<Mesh>(null);
   const knot = useRef<Mesh>(null);
   const cloud = useRef<Points>(null);
   const geometry = useMemo(() => dust(900), []);
 
   useFrame((_, delta) => {
+    hand.current!.rotation.set(turn.current.pitch, turn.current.yaw, 0);
     if (still) return;
     const step = Math.min(delta, 0.05);
     shell.current!.rotation.y += step * 0.15;
@@ -33,6 +49,7 @@ export function Hero({ colors, still }: { colors: ReturnType<typeof useThemeColo
 
   return (
     <group position={HOME_CENTER}>
+      <group ref={hand}>
       <mesh ref={shell}>
         <icosahedronGeometry args={[2.8, 1]} />
         <meshBasicMaterial color={colors.accent} wireframe transparent opacity={0.4} />
@@ -48,6 +65,7 @@ export function Hero({ colors, still }: { colors: ReturnType<typeof useThemeColo
       <points ref={cloud} geometry={geometry}>
         <pointsMaterial color={colors.node} size={0.05} />
       </points>
+      </group>
     </group>
   );
 }

@@ -10,7 +10,7 @@ import { FOV, HOME_CENTER, type SceneView, type View } from './camera';
 import { levelOf, placedView } from './data';
 import { dragTracker } from './gesture';
 import { Graph } from './Graph';
-import { Hero } from './Hero';
+import { Hero, type Turn } from './Hero';
 import { Rig, type Controls } from './Rig';
 import { mapHref } from './route';
 import { SceneAnchor } from './SceneAnchor';
@@ -30,6 +30,7 @@ export default function World() {
   const root = useRef<HTMLDivElement>(null);
   const labels = useRef(new Map<string, HTMLButtonElement>());
   const controls = useRef<Controls>({ yaw: 0, pitch: 0, zoom: 1 });
+  const hero = useRef<Turn>({ yaw: 0, pitch: 0 });
   const drag = useRef(dragTracker());
   const dragged = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -97,8 +98,9 @@ export default function World() {
         drag.current.start(event.clientX, event.clientY);
       }}
       onPointerMove={(event) => {
-        if (!pointers.current.has(event.pointerId) || !onMap) return;
-        if (pointers.current.size === 2) {
+        const home = view.kind === 'home';
+        if (!pointers.current.has(event.pointerId)) return;
+        if (pointers.current.size === 2 && !home) {
           const before = spread();
           pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
           zoomBy(spread() / before);
@@ -111,6 +113,11 @@ export default function World() {
         dragged.current = true;
         // Capture only once it is a drag, otherwise a click would lose its button.
         event.currentTarget.setPointerCapture(event.pointerId);
+        if (home) {
+          hero.current.yaw += step.dx * 0.008;
+          hero.current.pitch += step.dy * 0.008;
+          return;
+        }
         if (inside) {
           inside.drag(step.dx, step.dy);
           return;
@@ -143,7 +150,7 @@ export default function World() {
           <>
             <fog attach="fog" args={[colors.bg, 60, 140]} />
             <Rig view={view} rtl={direction(locale) === 'rtl'} controls={controls} still={still} />
-            <Hero colors={colors} still={still} />
+            <Hero colors={colors} still={still} turn={hero} />
             <Graph
               topics={data.topics}
               nodes={nodes}
