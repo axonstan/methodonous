@@ -49,7 +49,14 @@ export function Rig({
     } else {
       const goal: View = view.kind === 'focus' ? { kind: 'focus', point: turned(view.point) } : view;
       const aspect = view.kind === 'map' ? mapAspect(size) : size.width / size.height;
-      pose = cameraPose(goal, { aspect, zoom: view.kind === 'home' ? 1 : zoom });
+      // The home text sits under the picture: the picture takes what is left above it.
+      const reserve = view.kind === 'home' ? (document.querySelector('.home') as HTMLElement | null)?.offsetHeight ?? 0 : 0;
+      pose = cameraPose(goal, {
+        aspect,
+        zoom: view.kind === 'home' ? 1 : zoom,
+        free: Math.max(0.3, 1 - reserve / size.height),
+      });
+      if (view.kind === 'home') y = Math.round(reserve / 2);
       // Keep the picture in the middle of what the panel or the topic list leaves free.
       if (view.kind === 'focus') x = panelShift(size.width, rtl);
       if (view.kind === 'map') ({ x, y } = sheet);

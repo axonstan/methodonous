@@ -16,11 +16,15 @@ const halfTan = Math.tan((FOV * Math.PI) / 360);
 /** Distance at which a sphere of this radius fits the narrower side of the screen. */
 const fit = (radius: number, aspect: number) => radius / (halfTan * Math.min(1, aspect));
 
-export function cameraPose(view: View, { aspect, zoom }: { aspect: number; zoom: number }) {
+/**
+ * `free` is the share of the screen height the home text leaves for the picture:
+ * the composition is moved back until it fits into it.
+ */
+export function cameraPose(view: View, { aspect, zoom, free = 1 }: { aspect: number; zoom: number; free?: number }) {
   const target: Point = view.kind === 'home' ? HOME_CENTER : view.kind === 'focus' ? view.point : [0, 0, 0];
   const distance =
     view.kind === 'home'
-      ? Math.max(HOME_DISTANCE, fit(3.2, aspect))
+      ? Math.max(HOME_DISTANCE, fit(3.2, aspect), 3.2 / (halfTan * free))
       : (view.kind === 'focus' ? FOCUS_DISTANCE : fit(MAP_RADIUS * 1.15, aspect)) / zoom;
   return { target, position: [target[0], target[1], target[2] + distance] as Point };
 }
