@@ -1009,3 +1009,9 @@ span.theme-toggle {
     grid-template-columns: 7rem 1fr 4rem;
   }
 }
+
+.stats .open {
+  fill: var(--bg);
+  stroke: var(--text);
+  stroke-width: 2;
+}

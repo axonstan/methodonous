@@ -6,4 +6,10 @@ import type { VizProps } from './types';
 export const VIZ: Record<VizId, () => Promise<{ default: ComponentType<VizProps> }>> = {
   derivative: () => import('./derivative/Derivative'),
   'prompt-injection': () => import('./prompt-injection/PromptInjection'),
+  rv: () => import('./rv/Rv'),
+  pmf: () => import('./pmf/Pmf'),
+  pdf: () => import('./pdf/Pdf'),
+  cdf: () => import('./cdf/Cdf'),
+  survival: () => import('./survival/Survival'),
+  ppf: () => import('./ppf/Ppf'),
 };

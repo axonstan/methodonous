@@ -20,3 +20,13 @@ export const randExp = (rng: Rng = Math.random, rate = 1) => -Math.log(1 - rng()
 
 /** A whole number from `from` to `to`, both included. */
 export const randInt = (rng: Rng, from: number, to: number) => from + Math.floor(rng() * (to - from + 1));
+
+/** The index of a category drawn with the given probabilities (they sum to 1). */
+export function randCategorical(rng: Rng, probs: readonly number[]) {
+  let u = rng();
+  for (let i = 0; i < probs.length - 1; i++) {
+    if (u < probs[i]) return i;
+    u -= probs[i];
+  }
+  return probs.length - 1;
+}

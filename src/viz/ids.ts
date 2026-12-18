@@ -1,5 +1,5 @@
 /** Every visualization an article may ask for. Add the folder, its id here and a line in registry.ts. */
-export const VIZ_IDS = ['derivative', 'prompt-injection'] as const;
+export const VIZ_IDS = ['derivative', 'prompt-injection', 'rv', 'pmf', 'pdf', 'cdf', 'survival', 'ppf'] as const;
 
 export type VizId = (typeof VIZ_IDS)[number];
 
