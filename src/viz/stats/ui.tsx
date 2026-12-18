@@ -146,3 +146,26 @@ export function Readout({ rows }: { rows: readonly (readonly [string, ReactNode]
 
 export const Row = ({ children }: { children: ReactNode }) => <div className="row">{children}</div>;
 export const Hint = ({ children }: { children: ReactNode }) => <p className="hint">{children}</p>;
+
+/** Vertical bars centred on the given x values. */
+export function Bars({
+  scale,
+  xs,
+  ys,
+  width,
+  className,
+}: {
+  scale: Scale;
+  xs: readonly number[];
+  ys: readonly number[];
+  width: number;
+  className: string;
+}) {
+  return (
+    <g>
+      {xs.map((x, i) => (
+        <rect key={x} className={className} x={scale.px(x) - width / 2} y={scale.py(ys[i])} width={width} height={Math.max(0, scale.py(0) - scale.py(ys[i]))} />
+      ))}
+    </g>
+  );
+}

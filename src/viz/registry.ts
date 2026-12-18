@@ -12,4 +12,12 @@ export const VIZ: Record<VizId, () => Promise<{ default: ComponentType<VizProps>
   cdf: () => import('./cdf/Cdf'),
   survival: () => import('./survival/Survival'),
   ppf: () => import('./ppf/Ppf'),
+  'distribution-relations': () => import('./distribution-relations/DistributionRelations'),
+  uniform: () => import('./uniform/Uniform'),
+  bernoulli: () => import('./bernoulli/Bernoulli'),
+  binomial: () => import('./binomial/Binomial'),
+  normal: () => import('./normal/Normal'),
+  student: () => import('./student/Student'),
+  poisson: () => import('./poisson/Poisson'),
+  exponential: () => import('./exponential/Exponential'),
 };
