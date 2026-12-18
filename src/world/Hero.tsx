@@ -26,10 +26,13 @@ export function Hero({
   colors,
   still,
   turn,
+  graph,
 }: {
   colors: ReturnType<typeof useThemeColors>;
   still: boolean;
   turn: React.RefObject<Turn>;
+  /** Stands inside the shell instead of the knot. */
+  graph?: React.ReactNode;
 }) {
   const hand = useRef<Group>(null);
   const shell = useRef<Mesh>(null);
@@ -41,30 +44,34 @@ export function Hero({
     hand.current!.rotation.set(turn.current.pitch, turn.current.yaw, 0);
     if (still) return;
     const step = Math.min(delta, 0.05);
-    shell.current!.rotation.y += step * 0.15;
-    knot.current!.rotation.x += step * 0.4;
-    knot.current!.rotation.y += step * 0.3;
+    if (shell.current) shell.current.rotation.y += step * 0.15;
+    if (knot.current) {
+      knot.current.rotation.x += step * 0.4;
+      knot.current.rotation.y += step * 0.3;
+    }
     cloud.current!.rotation.y -= step * 0.02;
   });
 
   return (
     <group position={HOME_CENTER}>
       <group ref={hand}>
-      <mesh ref={shell}>
-        <icosahedronGeometry args={[2.8, 1]} />
-        <meshBasicMaterial color={colors.accent} wireframe transparent opacity={0.4} />
-      </mesh>
-      <mesh ref={knot}>
-        <torusKnotGeometry args={[0.95, 0.26, 160, 24]} />
-        <meshBasicMaterial color="#000000" />
-        <mesh scale={1.004}>
-          <torusKnotGeometry args={[0.95, 0.26, 160, 24]} />
-          <meshBasicMaterial color="#ffffff" wireframe />
+        <mesh ref={shell}>
+          <icosahedronGeometry args={[2.8, 1]} />
+          <meshBasicMaterial color={colors.accent} wireframe transparent opacity={0.4} />
         </mesh>
-      </mesh>
-      <points ref={cloud} geometry={geometry}>
-        <pointsMaterial color={colors.node} size={0.05} />
-      </points>
+        {graph ?? (
+          <mesh ref={knot}>
+            <torusKnotGeometry args={[0.95, 0.26, 160, 24]} />
+            <meshBasicMaterial color="#000000" />
+            <mesh scale={1.004}>
+              <torusKnotGeometry args={[0.95, 0.26, 160, 24]} />
+              <meshBasicMaterial color="#ffffff" wireframe />
+            </mesh>
+          </mesh>
+        )}
+        <points ref={cloud} geometry={geometry}>
+          <pointsMaterial color={colors.node} size={0.05} />
+        </points>
       </group>
     </group>
   );

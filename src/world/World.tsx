@@ -11,6 +11,7 @@ import { levelOf, placedView } from './data';
 import { dragTracker } from './gesture';
 import { Graph } from './Graph';
 import { Hero, type Turn } from './Hero';
+import { MiniMap } from './MiniMap';
 import { Rig, type Controls } from './Rig';
 import { mapHref } from './route';
 import { SceneAnchor } from './SceneAnchor';
@@ -150,7 +151,13 @@ export default function World() {
           <>
             <fog attach="fog" args={[colors.bg, 60, 140]} />
             <Rig view={view} rtl={direction(locale) === 'rtl'} controls={controls} still={still} />
-            <Hero colors={colors} still={still} turn={hero} />
+            <Hero
+              colors={colors}
+              still={still}
+              turn={hero}
+              // The graph stands inside the shell. To bring the knot back, comment out the next line.
+              graph={<MiniMap data={data} colors={colors} still={still} />}
+            />
             <Graph
               topics={data.topics}
               nodes={nodes}
