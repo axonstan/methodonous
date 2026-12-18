@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип D: раздел «Вероятность»</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fff; --surface: #f7f7f7; --text: #141414; --muted: #565656; --accent: #000; --accent-text: #fff;
+  --border: #d4d4d4; --code-bg: #f0f0f0;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0a0a0a; --surface: #141414; --text: #ededed; --muted: #a3a3a3; --accent: #fff; --accent-text: #0a0a0a; --border: #2e2e2e; --code-bg: #1c1c1c; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 'IBM Plex Sans', system-ui, sans-serif; }
+a { color: var(--accent); text-decoration-color: var(--muted); text-underline-offset: 3px; }
+.ghost { color: var(--muted); border-bottom: 1px dotted var(--muted); cursor: help; }
+.draft { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 20px; font: 13px/1.4 ui-monospace, Menlo, monospace; color: var(--muted); }
+.layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1100px; margin: 0 auto; }
+nav.tree { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 24px 16px 24px 20px; border-inline-end: 1px solid var(--border); font-size: 15px; }
+nav.tree ul { list-style: none; margin: 0; padding: 0 0 0 14px; border-inline-start: 1px solid var(--border); }
+nav.tree > ul { padding: 0; border: 0; }
+nav.tree li { margin: 2px 0; }
+nav.tree a, nav.tree span.item { display: block; padding: 2px 8px; border-radius: 6px; text-decoration: none; color: var(--muted); }
+nav.tree a:hover { color: var(--text); background: var(--surface); }
+nav.tree a[aria-current] { color: var(--accent-text); background: var(--accent); }
+nav.tree .top { color: var(--text); font-weight: 600; }
+nav.tree .later { opacity: .5; font-style: italic; }
+main { padding: 32px 28px 64px; max-width: 760px; min-width: 0; }
+.crumbs { font: 13px ui-monospace, Menlo, monospace; color: var(--muted); margin-bottom: 8px; }
+.crumbs a { color: var(--muted); }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 12px; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
+p { margin: .6rem 0; }
+.lead { font-size: 1.12rem; }
+.formula { font: 16px/1.5 ui-monospace, Menlo, monospace; background: var(--code-bg); padding: 10px 14px; border-radius: 8px; margin: 1rem 0; overflow-x: auto; direction: ltr; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 15px; }
+th, td { border: 1px solid var(--border); padding: 5px 10px; text-align: start; vertical-align: top; }
+.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 15px; }
+.kids { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 8px; }
+.kids a { display: block; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; text-decoration: none; color: var(--text); }
+.kids a:hover { background: var(--surface); }
+.kids small { display: block; color: var(--muted); font-size: 14px; }
+
+figure.viz { margin: 1.5rem 0; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 12px; background: var(--surface); }
+figure.viz > figcaption { font: 13px ui-monospace, Menlo, monospace; color: var(--muted); margin-bottom: 8px; }
+figure.viz .plot svg { width: 100%; height: auto; display: block; touch-action: none; }
+.axis, .tick { stroke: var(--muted); stroke-width: 1; fill: none; }
+.lab { fill: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
+.note { fill: var(--text); font: 12px ui-monospace, Menlo, monospace; }
+.curve { stroke: var(--text); stroke-width: 2; fill: none; }
+.curve.dash { stroke: var(--muted); stroke-dasharray: 5 4; stroke-width: 1.6; }
+.hist { fill: var(--text); fill-opacity: .72; }
+.theory { fill: none; stroke: var(--text); stroke-width: 1.4; stroke-dasharray: 3 3; }
+.area1 { fill: var(--text); fill-opacity: .12; } .area2 { fill: var(--text); fill-opacity: .18; } .area3 { fill: var(--text); fill-opacity: .26; }
+.line { stroke: var(--text); stroke-width: 1.4; } .line.dash { stroke-dasharray: 4 4; stroke: var(--muted); }
+.path { fill: none; stroke: var(--text); stroke-width: 1.3; stroke-opacity: .6; }
+.band { fill: var(--text); fill-opacity: .1; }
+.dot { fill: var(--bg); stroke: var(--text); stroke-width: 2; cursor: grab; }
+.dot:focus { outline: none; stroke-width: 4; }
+.dotp { fill: var(--text); }
+.ctls { display: grid; gap: 4px; margin-top: 8px; }
+.ctl { display: grid; grid-template-columns: 9.5rem 1fr 4.5rem; gap: 10px; align-items: center; font-size: 14px; }
+.ctl output { font-family: ui-monospace, Menlo, monospace; text-align: end; }
+.ctl input { width: 100%; accent-color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+button { font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+button:hover { border-color: var(--text); }
+button[aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.read { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 14px; margin: 10px 0 0; font-size: 14px; }
+.read div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted var(--border); }
+.read dt { color: var(--muted); } .read dd { margin: 0; font-family: ui-monospace, Menlo, monospace; }
+.hint { color: var(--muted); font-size: 14px; margin: .5rem 0 0; }
+.flex { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; } .flex .plot:first-child { flex: 1 1 340px; min-width: 0; } .flex .plot.small { flex: 0 0 200px; }
+@media (max-width: 820px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.tree { position: static; max-height: none; border-inline-end: 0; border-bottom: 1px solid var(--border); }
+  main { padding: 20px 16px 48px; }
+  .ctl { grid-template-columns: 7rem 1fr 4rem; }
+  figure.viz .plot.small { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="draft">Прототип D — черновик на согласование. Тексты и визуализации раздела «Вероятность» предложены, на сайт не добавлены. Формулы тут простым текстом, на сайте будет KaTeX.</div>
+<div class="layout"><nav class="tree" id="tree" aria-label="Темы"></nav><main id="main"></main></div>
+
+<script>
+'use strict';
+/* ---------- математика ---------- */
+const fmt = (x, d = 2) => x.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (x, d = 1) => fmt(100 * x, d) + '%';
+function lgamma(x) {
+  const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015;
+  for (const ci of c) s += ci / ++y;
+  return -t + Math.log(2.5066282746310005 * s / x);
+}
+function erf(x) {
+  const s = Math.sign(x); x = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return s * y;
+}
+const normPdf = (x, m = 0, s = 1) => Math.exp(-((x - m) ** 2) / (2 * s * s)) / (s * Math.sqrt(2 * Math.PI));
+const normCdf = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
+const binomPmf = (n, k, p) => k < 0 || k > n ? 0 : p === 0 ? +(k === 0) : p === 1 ? +(k === n)
+  : Math.exp(lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1) + k * Math.log(p) + (n - k) * Math.log(1 - p));
+const poisPmf = (k, l) => Math.exp(k * Math.log(l) - l - lgamma(k + 1));
+const tPdf = (x, df) => Math.exp(lgamma((df + 1) / 2) - lgamma(df / 2)) / Math.sqrt(df * Math.PI) * (1 + x * x / df) ** (-(df + 1) / 2);
+function betacf(a, b, x) {
+  const TINY = 1e-300; let c = 1, d = 1 - (a + b) * x / (a + 1); if (Math.abs(d) < TINY) d = TINY; d = 1 / d; let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((a - 1 + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < TINY) d = TINY; c = 1 + aa / c; if (Math.abs(c) < TINY) c = TINY; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + 1 + m2));
+    d = 1 + aa * d; if (Math.abs(d) < TINY) d = TINY; c = 1 + aa / c; if (Math.abs(c) < TINY) c = TINY; d = 1 / d;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < 3e-12) break;
+  }
+  return h;
+}
+function betai(a, b, x) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+}
+/** P(|T| > t) for Student with df degrees of freedom. */
+const tTwoTail = (t, df) => betai(df / 2, 0.5, df / (df + t * t));
+function tCritical(df, alpha = 0.05) { let lo = 0, hi = 400; for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; tTwoTail(mid, df) > alpha ? lo = mid : hi = mid; } return lo; }
+const randn = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+const randExp = (rate = 1) => -Math.log(1 - Math.random()) / rate;
+
+/* ---------- DOM ---------- */
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === 'class' ? (e.className = v) : e.setAttribute(k, v);
+  e.append(...kids); return e;
+};
+const W = 640, H = 250, M = { l: 40, r: 14, t: 14, b: 30 };
+const plotBox = (cls = 'plot', w = W, h = H, label = 'График') => {
+  const d = el('div', { class: cls }); d.innerHTML = `<svg viewBox="0 0 ${w} ${h}" direction="ltr" role="img" aria-label="${label}"></svg>`; return d;
+};
+const scale = (xmin, xmax, ymin, ymax, w = W, h = H, m = M) => ({
+  px: (x) => m.l + (x - xmin) / (xmax - xmin) * (w - m.l - m.r),
+  py: (y) => h - m.b - (y - ymin) / (ymax - ymin) * (h - m.t - m.b),
+  ix: (p) => xmin + (p - m.l) / (w - m.l - m.r) * (xmax - xmin),
+});
+const xAxis = (s, ticks, f = String, h = H) => `<line class="axis" x1="${M.l}" x2="${W - M.r}" y1="${h - M.b}" y2="${h - M.b}"/>` +
+  ticks.map((t) => `<line class="tick" x1="${s.px(t)}" x2="${s.px(t)}" y1="${h - M.b}" y2="${h - M.b + 4}"/><text class="lab" x="${s.px(t)}" y="${h - M.b + 16}" text-anchor="middle">${f(t)}</text>`).join('');
+const yAxis = (s, ticks, f = String) => `<line class="axis" x1="${M.l}" x2="${M.l}" y1="${M.t}" y2="${H - M.b}"/>` +
+  ticks.map((t) => `<line class="tick" x1="${M.l - 4}" x2="${M.l}" y1="${s.py(t)}" y2="${s.py(t)}"/><text class="lab" x="${M.l - 7}" y="${s.py(t) + 4}" text-anchor="end">${f(t)}</text>`).join('');
+const steps = (a, b, step) => { const o = []; for (let v = Math.ceil(a / step - 1e-9) * step; v <= b + 1e-9; v += step) o.push(+v.toFixed(6)); return o; };
+const linePath = (xs, f, s) => xs.map((x, i) => `${i ? 'L' : 'M'}${s.px(x).toFixed(1)} ${s.py(f(x)).toFixed(1)}`).join('');
+const areaPath = (a, b, f, s, n = 120) => {
+  const xs = Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+  return linePath(xs, f, s) + `L${s.px(b).toFixed(1)} ${s.py(0).toFixed(1)}L${s.px(a).toFixed(1)} ${s.py(0).toFixed(1)}Z`;
+};
+const grid = (a, b, n = 400) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+const barsSvg = (s, xs, ys, w, cls) => xs.map((x, i) => `<rect class="${cls}" x="${(s.px(x) - w / 2).toFixed(1)}" y="${s.py(ys[i]).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0, s.py(0) - s.py(ys[i])).toFixed(1)}"/>`).join('');
+
+function range(label, min, max, step, value, on, show = (v) => v) {
+  const input = el('input', { type: 'range', min, max, step, value });
+  const out = el('output');
+  const sync = () => { out.textContent = show(+input.value); };
+  input.addEventListener('input', () => { sync(); on(+input.value); });
+  sync();
+  return el('label', { class: 'ctl' }, el('span', {}, label), input, out);
+}
+function seg(options, value, on) {
+  const box = el('div', { class: 'seg', role: 'group' });
+  const buttons = options.map(([key, text]) => {
+    const b = el('button', { type: 'button', 'aria-pressed': String(key === value) }, text);
+    b.addEventListener('click', () => { buttons.forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); on(key); });
+    return b;
+  });
+  box.append(...buttons); return box;
+}
+const button = (text, on) => { const b = el('button', { type: 'button' }, text); b.addEventListener('click', on); return b; };
+const readout = () => el('dl', { class: 'read', 'aria-live': 'polite' });
+const setRead = (dl, rows) => { dl.innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); };
+const figure = (title, ...kids) => { const f = el('figure', { class: 'viz' }, el('figcaption', {}, title)); f.append(...kids); return f; };
+
+/* ---------- визуализации ---------- */
+
+/** Случайная величина: бросаем и сравниваем частоты с вероятностями. */
+function vizRandomVariable() {
+  const SRC = {
+    die: { v: [1, 2, 3, 4, 5, 6], p: [1, 1, 1, 1, 1, 1].map((x) => x / 6) },
+    two: { v: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], p: [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1].map((x) => x / 36) },
+    coins: { v: [0, 1, 2, 3], p: [1, 3, 3, 1].map((x) => x / 8) },
+  };
+  let key = 'die', counts, n;
+  const reset = () => { counts = SRC[key].v.map(() => 0); n = 0; };
+  const roll = (k) => {
+    const s = SRC[key];
+    for (let i = 0; i < k; i++) { let u = Math.random(), j = 0; while (j < s.p.length - 1 && u >= s.p[j]) { u -= s.p[j]; j++; } counts[j]++; n++; }
+  };
+  const box = plotBox('plot', W, H, 'Частоты и вероятности исходов'), svg = box.firstElementChild, read = readout();
+  function draw() {
+    const s = SRC[key], freq = counts.map((c) => (n ? c / n : 0));
+    const ymax = Math.max(...s.p, ...freq) * 1.18, sc = scale(s.v[0] - 0.8, s.v.at(-1) + 0.8, 0, ymax);
+    const w = (sc.px(1) - sc.px(0)) * 0.72;
+    svg.innerHTML = xAxis(sc, s.v) + yAxis(sc, steps(0, ymax, ymax > 0.4 ? 0.1 : 0.05), (v) => pct(v, 0)) +
+      barsSvg(sc, s.v, freq, w, 'hist') + barsSvg(sc, s.v, s.p, w, 'theory');
+    const mu = s.v.reduce((a, v, i) => a + v * s.p[i], 0), mean = n ? counts.reduce((a, c, i) => a + c * s.v[i], 0) / n : NaN;
+    setRead(read, [['Опытов', n], ['Среднее по опытам', n ? fmt(mean, 3) : '—'], ['Теоретическое среднее', fmt(mu, 3)],
+      ['Наибольшее расхождение', n ? pct(Math.max(...s.p.map((p, i) => Math.abs(p - freq[i]))), 1) : '—']]);
+  }
+  const act = (k) => () => { roll(k); draw(); };
+  reset();
+  const controls = el('div', { class: 'row' }, seg([['die', 'Кубик'], ['two', 'Сумма двух кубиков'], ['coins', 'Орлы в трёх бросках']], key, (k) => { key = k; reset(); draw(); }));
+  const buttons = el('div', { class: 'row' }, button('Бросить 1', act(1)), button('×10', act(10)), button('×100', act(100)), button('×1000', act(1000)), button('Сначала', () => { reset(); draw(); }));
+  roll(20); draw();
+  return figure('Бросаем и считаем частоты', controls, box, buttons, read,
+    el('p', { class: 'hint' }, 'Закрашено — что выпало, пунктир — что должно выпадать.'));
+}
+
+/** Моменты: перетаскиваем точки, смотрим на числа. */
+function vizMoments() {
+  const PRESETS = {
+    sym: [4, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 16],
+    tail: [2, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 9, 13, 17],
+    out: [8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 19.5],
+  };
+  let xs = PRESETS.tail.slice();
+  const XMAX = 20, sc = scale(0, XMAX, 0, 1), box = plotBox('plot', W, 170, 'Точки на числовой оси'), svg = box.firstElementChild;
+  const baseY = 130, read = readout();
+  svg.innerHTML = `<g id="m-dyn"></g><g id="m-pts"></g>`;
+  const dyn = svg.querySelector('#m-dyn'), pts = svg.querySelector('#m-pts');
+  const circles = xs.map((_, i) => {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('class', 'dot'); c.setAttribute('r', 8); c.setAttribute('tabindex', 0); c.setAttribute('role', 'slider');
+    c.setAttribute('aria-valuemin', 0); c.setAttribute('aria-valuemax', XMAX); c.setAttribute('aria-label', `Точка ${i + 1}`);
+    pts.append(c); return c;
+  });
+  const stats = () => {
+    const n = xs.length, mean = xs.reduce((a, b) => a + b, 0) / n, sorted = xs.slice().sort((a, b) => a - b);
+    const med = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+    const m = (k) => xs.reduce((a, x) => a + (x - mean) ** k, 0) / n, v = m(2), sd = Math.sqrt(v);
+    return { mean, med, v, sd, skew: sd ? m(3) / sd ** 3 : 0, kurt: sd ? m(4) / v ** 2 - 3 : 0 };
+  };
+  function draw() {
+    const st = stats();
+    circles.forEach((c, i) => { c.setAttribute('cx', sc.px(xs[i])); c.setAttribute('cy', baseY - 18 - (i % 4) * 17); c.setAttribute('aria-valuenow', xs[i].toFixed(2)); });
+    const x0 = sc.px(st.mean - st.sd), x1 = sc.px(st.mean + st.sd), mx = sc.px(st.mean), dx = sc.px(st.med);
+    dyn.innerHTML = `<rect class="band" x="${x0}" y="14" width="${x1 - x0}" height="${baseY - 14}"/>` +
+      `<text class="note" x="${mx}" y="10" text-anchor="middle">среднее ± σ</text>` +
+      `<line class="line dash" x1="${dx}" x2="${dx}" y1="26" y2="${baseY}"/><text class="lab" x="${dx + 4}" y="38">медиана</text>` +
+      `<polygon points="${mx - 9},${baseY + 16} ${mx + 9},${baseY + 16} ${mx},${baseY + 2}" fill="var(--text)"/>` +
+      `<line class="axis" x1="${M.l}" x2="${W - M.r}" y1="${baseY}" y2="${baseY}"/>` +
+      steps(0, XMAX, 2).map((t) => `<text class="lab" x="${sc.px(t)}" y="${baseY + 30}" text-anchor="middle">${t}</text>`).join('');
+    setRead(read, [['Среднее', fmt(st.mean)], ['Медиана', fmt(st.med)], ['Дисперсия σ²', fmt(st.v)], ['Разброс σ', fmt(st.sd)],
+      ['Асимметрия', fmt(st.skew)], ['Эксцесс', fmt(st.kurt)]]);
+  }
+  let drag = -1;
+  const toX = (e) => { const r = svg.getBoundingClientRect(); return Math.min(XMAX, Math.max(0, sc.ix(((e.clientX - r.left) / r.width) * W))); };
+  circles.forEach((c, i) => {
+    c.addEventListener('pointerdown', (e) => { drag = i; c.setPointerCapture(e.pointerId); c.focus(); });
+    c.addEventListener('pointermove', (e) => { if (drag === i) { xs[i] = toX(e); draw(); } });
+    c.addEventListener('pointerup', () => { drag = -1; });
+    c.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: -0.25, ArrowDown: -0.25, ArrowRight: 0.25, ArrowUp: 0.25 }[e.key];
+      if (d) { e.preventDefault(); xs[i] = Math.min(XMAX, Math.max(0, xs[i] + d)); draw(); }
+    });
+  });
+  draw();
+  const presets = el('div', { class: 'row' }, 'Расстановка:',
+    ...[['sym', 'симметрично'], ['tail', 'длинный правый хвост'], ['out', 'один выброс']].map(([k, t]) => button(t, () => { xs = PRESETS[k].slice(); draw(); })));
+  return figure('Двигайте точки', box, presets, read,
+    el('p', { class: 'hint' }, 'Треугольник — среднее: точка равновесия. Полоса — среднее ± σ. Точки двигаются мышью, пальцем и стрелками.'));
+}
+
+/** Закон больших чисел: несколько траекторий среднего. */
+function vizLLN() {
+  const SRC = {
+    die: { mu: 3.5, sd: Math.sqrt(35 / 12), y: [1, 6], draw: () => 1 + Math.floor(Math.random() * 6), unit: 'очков' },
+    coin: { mu: 0.3, sd: Math.sqrt(0.21), y: [0, 1], draw: () => +(Math.random() < 0.3), unit: 'доля' },
+    exp: { mu: 1, sd: 1, y: [0, 3], draw: () => randExp(1), unit: '' },
+  };
+  const P = 6, MAXN = 10000, clipId = 'lln-clip';
+  let key = 'die', sums, hist, n;
+  const reset = () => { sums = Array(P).fill(0); hist = Array.from({ length: P }, () => []); n = 0; };
+  const add = (k) => {
+    const s = SRC[key];
+    for (let i = 0; i < k && n < MAXN; i++) { n++; for (let j = 0; j < P; j++) { sums[j] += s.draw(); hist[j].push(sums[j] / n); } }
+  };
+  const box = plotBox('plot', W, H, 'Траектории среднего'), svg = box.firstElementChild, read = readout();
+  function draw() {
+    const s = SRC[key], sc = scale(0, 4.2, s.y[0], s.y[1]), ex = (v) => sc.px(Math.log10(v));
+    const env = (sign) => grid(0, 4, 160).map((e, i) => { const k = 10 ** e; return `${i ? 'L' : 'M'}${sc.px(e).toFixed(1)} ${sc.py(s.mu + sign * 2 * s.sd / Math.sqrt(k)).toFixed(1)}`; }).join('');
+    const paths = hist.map((h) => h.length ? `<path class="path" d="${h.map((m, i) => `${i ? 'L' : 'M'}${ex(i + 1).toFixed(1)} ${sc.py(m).toFixed(1)}`).join('')}"/>` : '').join('');
+    const ticks = [1, 10, 100, 1000, 10000];
+    svg.innerHTML = `<clipPath id="${clipId}"><rect x="${M.l}" y="${M.t}" width="${W - M.l - M.r}" height="${H - M.t - M.b}"/></clipPath>` +
+      xAxis(sc, [0, 1, 2, 3, 4], (e) => ticks[e].toLocaleString('ru-RU')) + yAxis(sc, steps(s.y[0], s.y[1], key === 'die' ? 1 : key === 'coin' ? 0.25 : 0.5), (v) => fmt(v, key === 'die' ? 0 : 2)) +
+      `<g clip-path="url(#${clipId})"><path class="curve dash" d="${env(1)}"/><path class="curve dash" d="${env(-1)}"/>${paths}</g>` +
+      `<line class="line" x1="${M.l}" x2="${W - M.r}" y1="${sc.py(s.mu)}" y2="${sc.py(s.mu)}"/><text class="note" x="${W - M.r - 4}" y="${sc.py(s.mu) - 5}" text-anchor="end">μ = ${fmt(s.mu, 2)}</text>` +
+      `<text class="lab" x="${W - M.r}" y="${H - 2}" text-anchor="end">число наблюдений n (логарифмическая шкала)</text>`;
+    const last = hist.map((h) => h.at(-1)).filter((v) => v !== undefined);
+    setRead(read, [['n', n], ['Траекторий', P], ['Разброс между ними', last.length ? `${fmt(Math.min(...last), 3)} … ${fmt(Math.max(...last), 3)}` : '—'], ['Коридор ±2σ/√n', n ? '±' + fmt(2 * s.sd / Math.sqrt(n), 3) : '—']]);
+  }
+  reset(); add(10); draw();
+  const more = (k) => button('+' + k.toLocaleString('ru-RU'), () => { add(k); draw(); });
+  return figure('Шесть независимых экспериментов', el('div', { class: 'row' }, seg([['die', 'Кубик'], ['coin', 'Монета, p = 0,3'], ['exp', 'Время ожидания']], key, (k) => { key = k; reset(); add(10); draw(); })),
+    box, el('div', { class: 'row' }, more(10), more(100), more(1000), button('Сначала', () => { reset(); add(10); draw(); })), read,
+    el('p', { class: 'hint' }, 'Каждая линия — среднее по первым n наблюдениям своего эксперимента. Пунктир — коридор ±2σ/√n.'));
+}
+
+/** ЦПТ: распределение средних при разных n. */
+function vizCLT() {
+  const SRC = {
+    uniform: { name: 'Равномерное', mu: 0.5, sd: Math.sqrt(1 / 12), draw: Math.random, pdf: (x) => (x >= 0 && x <= 1 ? 1 : 0), x: [-0.3, 1.3] },
+    exp: { name: 'Экспоненциальное', mu: 1, sd: 1, draw: () => randExp(1), pdf: (x) => (x >= 0 ? Math.exp(-x) : 0), x: [-0.3, 5] },
+    bi: { name: 'Двугорбое', mu: 1.5, sd: Math.sqrt(2.34), draw: () => (Math.random() < 0.5 ? 0 : 3) + 0.3 * randn(), pdf: (x) => 0.5 * normPdf(x, 0, 0.3) + 0.5 * normPdf(x, 3, 0.3), x: [-1, 4] },
+  };
+  let key = 'exp', n = 1;
+  const SAMPLES = 3000, BINS = 40, LO = -4, HI = 4;
+  const main = plotBox('plot', W, H, 'Гистограмма средних'), small = plotBox('plot small', 220, 150, 'Исходное распределение');
+  const svg = main.firstElementChild, mini = small.firstElementChild, read = readout();
+  let z;
+  const resample = () => {
+    const s = SRC[key]; z = new Float64Array(SAMPLES);
+    for (let i = 0; i < SAMPLES; i++) { let t = 0; for (let j = 0; j < n; j++) t += s.draw(); z[i] = (t / n - s.mu) / (s.sd / Math.sqrt(n)); }
+  };
+  function draw() {
+    const counts = Array(BINS).fill(0), bw = (HI - LO) / BINS;
+    for (const v of z) { const b = Math.floor((v - LO) / bw); if (b >= 0 && b < BINS) counts[b]++; }
+    const dens = counts.map((c) => c / (SAMPLES * bw)), ymax = Math.max(0.5, Math.max(...dens) * 1.1);
+    const sc = scale(LO, HI, 0, ymax), centers = dens.map((_, i) => LO + (i + 0.5) * bw), w = sc.px(LO + bw) - sc.px(LO) - 1;
+    svg.innerHTML = xAxis(sc, steps(LO, HI, 1), (v) => fmt(v, 0)) + barsSvg(sc, centers, dens, w, 'hist') +
+      `<path class="curve" d="${linePath(grid(LO, HI, 200), (x) => normPdf(x), sc)}"/>` +
+      `<text class="lab" x="${W - M.r}" y="${H - 2}" text-anchor="end">среднее по n наблюдениям, в единицах σ/√n от μ</text>`;
+    const s = SRC[key], ms = scale(s.x[0], s.x[1], 0, 1, 220, 150, { l: 8, r: 8, t: 10, b: 24 });
+    const ys = grid(s.x[0], s.x[1], 200).map(s.pdf), top = Math.max(...ys) * 1.1;
+    const m2 = scale(s.x[0], s.x[1], 0, top, 220, 150, { l: 8, r: 8, t: 10, b: 24 });
+    mini.innerHTML = `<line class="axis" x1="8" x2="212" y1="126" y2="126"/><path class="curve" d="${linePath(grid(s.x[0], s.x[1], 200), s.pdf, m2)}"/>` +
+      `<text class="lab" x="110" y="146" text-anchor="middle">исходное: ${s.name.toLowerCase()}</text>`;
+    const mean = z.reduce((a, b) => a + b, 0) / SAMPLES, v = z.reduce((a, b) => a + (b - mean) ** 2, 0) / SAMPLES;
+    const skew = z.reduce((a, b) => a + (b - mean) ** 3, 0) / SAMPLES / v ** 1.5;
+    setRead(read, [['n', n], ['Средних в гистограмме', SAMPLES.toLocaleString('ru-RU')], ['Асимметрия средних', fmt(skew)]]);
+  }
+  resample(); draw();
+  const nSlider = range('Размер выборки n', 1, 60, 1, n, (v) => { n = v; resample(); draw(); });
+  return figure('Средние по n наблюдениям', el('div', { class: 'row' }, seg([['uniform', 'Равномерное'], ['exp', 'Экспоненциальное'], ['bi', 'Двугорбое']], key, (k) => { key = k; resample(); draw(); })),
+    el('div', { class: 'flex' }, main, small), el('div', { class: 'ctls' }, nSlider), el('div', { class: 'row' }, button('Взять новые 3000', () => { resample(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Столбцы — распределение средних, кривая — стандартный колокол.'));
+}
+
+/** Нормальное: правило 68–95–99.7 и вероятность левее порога. */
+function vizNormal() {
+  let mu = 0, sd = 1, t = 1, mode = 'rule';
+  const box = plotBox('plot', W, H, 'Нормальная кривая'), svg = box.firstElementChild, read = readout();
+  function draw() {
+    const lo = -9, hi = 9, f = (x) => normPdf(x, mu, sd), top = f(mu) * 1.2, sc = scale(lo, hi, 0, top);
+    let body = xAxis(sc, steps(lo, hi, 3)) + `<path class="curve" d="${linePath(grid(lo, hi, 300), f, sc)}"/>`;
+    if (mode === 'rule') {
+      body = [3, 2, 1].map((k) => `<path class="area${k}" d="${areaPath(mu - k * sd, mu + k * sd, f, sc)}"/>`).join('') + body;
+      body += [1, 2, 3].map((k) => `<line class="line dash" x1="${sc.px(mu + k * sd)}" x2="${sc.px(mu + k * sd)}" y1="${sc.py(f(mu + k * sd))}" y2="${H - M.b}"/><text class="lab" x="${sc.px(mu + k * sd)}" y="${sc.py(f(mu + k * sd)) - 5}" text-anchor="middle">${k}σ</text>`).join('');
+      setRead(read, [['в пределах ±1σ', pct(normCdf(1) - normCdf(-1))], ['в пределах ±2σ', pct(normCdf(2) - normCdf(-2))], ['в пределах ±3σ', pct(normCdf(3) - normCdf(-3))]]);
+    } else {
+      const a = Math.max(lo, Math.min(hi, t));
+      body = `<path class="area3" d="${areaPath(lo, a, f, sc)}"/>` + body + `<line class="line" x1="${sc.px(a)}" x2="${sc.px(a)}" y1="${M.t}" y2="${H - M.b}"/><text class="note" x="${sc.px(a) + 5}" y="${M.t + 10}">t = ${fmt(t, 1)}</text>`;
+      setRead(read, [['P(X < t)', pct(normCdf((t - mu) / sd), 2)], ['P(X > t)', pct(1 - normCdf((t - mu) / sd), 2)], ['t в единицах σ', fmt((t - mu) / sd)]]);
+    }
+    svg.innerHTML = body;
+  }
+  draw();
+  const tRow = range('Порог t', -9, 9, 0.1, t, (v) => { t = v; draw(); }, (v) => fmt(v, 1));
+  const ctls = el('div', { class: 'ctls' }, range('Центр μ', -4, 4, 0.1, mu, (v) => { mu = v; draw(); }, (v) => fmt(v, 1)), range('Разброс σ', 0.5, 3, 0.1, sd, (v) => { sd = v; draw(); }, (v) => fmt(v, 1)), tRow);
+  const toggle = (k) => { mode = k; tRow.style.display = k === 'cdf' ? '' : 'none'; draw(); };
+  tRow.style.display = 'none';
+  return figure('Колокол с двумя параметрами', el('div', { class: 'row' }, seg([['rule', '68–95–99,7'], ['cdf', 'Вероятность левее порога']], mode, toggle)), box, ctls, read);
+}
+
+/** Биномиальное: столбцы и наложенная нормальная кривая. */
+function vizBinomial() {
+  let n = 20, p = 0.3, overlay = false;
+  const box = plotBox('plot', W, H, 'Биномиальное распределение'), svg = box.firstElementChild, read = readout();
+  function draw() {
+    const ks = Array.from({ length: n + 1 }, (_, k) => k), pm = ks.map((k) => binomPmf(n, k, p));
+    const mu = n * p, sd = Math.sqrt(n * p * (1 - p)), ymax = Math.max(...pm, overlay ? normPdf(mu, mu, sd) : 0) * 1.18;
+    const sc = scale(-0.8, n + 0.8, 0, ymax), w = Math.max(2, (sc.px(1) - sc.px(0)) * 0.78);
+    svg.innerHTML = xAxis(sc, steps(0, n, n <= 12 ? 1 : n <= 30 ? 5 : 10)) + yAxis(sc, steps(0, ymax, ymax > 0.4 ? 0.1 : ymax > 0.15 ? 0.05 : 0.02), (v) => pct(v, 0)) +
+      barsSvg(sc, ks, pm, w, 'hist') + (overlay ? `<path class="curve" d="${linePath(grid(-0.8, n + 0.8, 300), (x) => normPdf(x, mu, sd), sc)}"/>` : '') +
+      `<line class="line dash" x1="${sc.px(mu)}" x2="${sc.px(mu)}" y1="${M.t}" y2="${H - M.b}"/><text class="lab" x="${sc.px(mu) + 4}" y="${M.t + 8}">np</text>`;
+    setRead(read, [['Среднее np', fmt(mu)], ['Дисперсия np(1−p)', fmt(sd * sd)], ['Самый вероятный k', ks[pm.indexOf(Math.max(...pm))]], ['Его вероятность', pct(Math.max(...pm))]]);
+  }
+  draw();
+  const check = el('input', { type: 'checkbox' }); check.addEventListener('change', () => { overlay = check.checked; draw(); });
+  return figure('Сколько успехов из n попыток', box,
+    el('div', { class: 'ctls' }, range('Попыток n', 1, 100, 1, n, (v) => { n = v; draw(); }), range('Вероятность успеха p', 0.02, 0.98, 0.01, p, (v) => { p = v; draw(); }, (v) => fmt(v))),
+    el('div', { class: 'row' }, el('label', {}, check, ' наложить нормальную кривую с тем же средним и σ')), read);
+}
+
+/** Пуассон как предел биномиального. */
+function vizPoisson() {
+  let lambda = 4, n = 20;
+  const box = plotBox('plot', W, H, 'Пуассон и биномиальное'), svg = box.firstElementChild, read = readout();
+  function draw() {
+    const p = Math.min(1, lambda / n), kmax = Math.min(40, Math.ceil(lambda + 6 * Math.sqrt(lambda) + 4));
+    const ks = Array.from({ length: kmax + 1 }, (_, k) => k), pp = ks.map((k) => poisPmf(k, lambda)), bp = ks.map((k) => binomPmf(n, k, p));
+    const ymax = Math.max(...pp, ...bp) * 1.18, sc = scale(-0.8, kmax + 0.8, 0, ymax), w = Math.max(2, (sc.px(1) - sc.px(0)) * 0.78);
+    svg.innerHTML = xAxis(sc, steps(0, kmax, kmax <= 15 ? 1 : kmax <= 30 ? 5 : 10)) + yAxis(sc, steps(0, ymax, ymax > 0.2 ? 0.05 : 0.02), (v) => pct(v, 0)) +
+      barsSvg(sc, ks, pp, w, 'hist') + bp.map((v, i) => `<circle class="dot" style="cursor:default;fill:var(--surface)" cx="${sc.px(i)}" cy="${sc.py(v)}" r="4.5"/>`).join('');
+    setRead(read, [['λ = среднее = дисперсия', fmt(lambda, 1)], ['Биномиальное: p = λ/n', fmt(p, 3)], ['Наибольшее расхождение', pct(Math.max(...pp.map((v, i) => Math.abs(v - bp[i]))), 2)]]);
+  }
+  draw();
+  return figure('Редкие события: столбцы — Пуассон, кружки — биномиальное', box,
+    el('div', { class: 'ctls' }, range('Скорость λ', 0.5, 15, 0.1, lambda, (v) => { lambda = v; draw(); }, (v) => fmt(v, 1)), range('Попыток n (p = λ/n)', 16, 400, 1, n, (v) => { n = v; draw(); })), read);
+}
+
+/** Экспоненциальное: поток событий, плотность, отсутствие памяти. */
+function vizExponential() {
+  let rate = 1, s = 1, t = 1, events = [];
+  const T = 10, flowBox = plotBox('plot', W, 90, 'Поток событий'), flow = flowBox.firstElementChild;
+  const box = plotBox('plot', W, H, 'Плотность экспоненциального'), svg = box.firstElementChild, read = readout();
+  function newFlow() { events = []; let x = randExp(rate); while (x < T) { events.push(x); x += randExp(rate); } }
+  function draw() {
+    const fs = scale(0, T, 0, 1, W, 90, { l: M.l, r: M.r, t: 10, b: 28 });
+    flow.innerHTML = `<line class="axis" x1="${M.l}" x2="${W - M.r}" y1="60" y2="60"/>` + steps(0, T, 1).map((v) => `<text class="lab" x="${fs.px(v)}" y="78" text-anchor="middle">${v}</text>`).join('') +
+      events.map((x) => `<line class="line" x1="${fs.px(x)}" x2="${fs.px(x)}" y1="20" y2="60"/>`).join('') + `<text class="lab" x="${M.l}" y="12">события на оси времени</text>`;
+    const f = (x) => rate * Math.exp(-rate * x), top = rate * 1.15, sc = scale(0, 8, 0, top), a = Math.min(8, s + t);
+    svg.innerHTML = xAxis(sc, steps(0, 8, 1)) + `<path class="area3" d="${areaPath(a, 8, f, sc)}"/><path class="curve" d="${linePath(grid(0, 8, 300), f, sc)}"/>` +
+      `<line class="line dash" x1="${sc.px(s)}" x2="${sc.px(s)}" y1="${M.t}" y2="${H - M.b}"/><text class="lab" x="${sc.px(s) + 4}" y="${M.t + 8}">s</text>` +
+      `<line class="line dash" x1="${sc.px(a)}" x2="${sc.px(a)}" y1="${M.t}" y2="${H - M.b}"/><text class="lab" x="${sc.px(a) + 4}" y="${M.t + 8}">s + t</text>`;
+    const gaps = events.map((x, i) => x - (events[i - 1] ?? 0));
+    const uncond = Math.exp(-rate * t), cond = Math.exp(-rate * (s + t)) / Math.exp(-rate * s);
+    setRead(read, [['Событий в окне', events.length], ['Средняя пауза в потоке', gaps.length ? fmt(gaps.reduce((a, b) => a + b, 0) / gaps.length) : '—'], ['Ожидаемая 1/λ', fmt(1 / rate)],
+      ['P(T > t)', pct(uncond, 2)], ['P(T > s+t | T > s)', pct(cond, 2)], ['P(T > s+t) без условия', pct(Math.exp(-rate * (s + t)), 2)]]);
+  }
+  newFlow(); draw();
+  return figure('Поток событий и ожидание', flowBox, button('Новый поток', () => { newFlow(); draw(); }), box,
+    el('div', { class: 'ctls' }, range('Скорость λ', 0.3, 3, 0.1, rate, (v) => { rate = v; newFlow(); draw(); }, (v) => fmt(v, 1)), range('Уже ждали s', 0, 4, 0.1, s, (v) => { s = v; draw(); }, (v) => fmt(v, 1)), range('Ещё ждать t', 0, 4, 0.1, t, (v) => { t = v; draw(); }, (v) => fmt(v, 1))), read,
+    el('p', { class: 'hint' }, 'Закрашена вероятность ждать дольше s + t. Вторая и третья строки совпадают: сколько уже ждали, не важно.'));
+}
+
+/** Стьюдент против нормального. */
+function vizStudent() {
+  let df = 3;
+  const box = plotBox('plot', W, H, 'Распределение Стьюдента и нормальное'), svg = box.firstElementChild, read = readout();
+  function draw() {
+    const sc = scale(-5, 5, 0, 0.44), f = (x) => tPdf(x, df), g = (x) => normPdf(x);
+    const tail = (a, b) => `<path class="area3" d="${areaPath(a, b, f, sc, 80)}"/>`;
+    svg.innerHTML = xAxis(sc, steps(-5, 5, 1)) + tail(2, 5) + tail(-5, -2) + `<path class="curve dash" d="${linePath(grid(-5, 5, 300), g, sc)}"/><path class="curve" d="${linePath(grid(-5, 5, 300), f, sc)}"/>` +
+      [-2, 2].map((x) => `<line class="line dash" x1="${sc.px(x)}" x2="${sc.px(x)}" y1="${sc.py(f(x))}" y2="${H - M.b}"/>`).join('');
+    setRead(read, [['Степеней свободы df', df], ['P(|T| > 2): Стьюдент', pct(tTwoTail(2, df), 2)], ['P(|Z| > 2): нормальное', pct(2 * (1 - normCdf(2)), 2)],
+      ['Множитель для 95%: Стьюдент', fmt(tCritical(df))], ['Множитель для 95%: нормальное', '1,96']]);
+  }
+  draw();
+  return figure('Тяжёлые хвосты при малой выборке', box, el('div', { class: 'ctls' }, range('Степеней свободы df', 1, 30, 1, df, (v) => { df = v; draw(); })), read,
+    el('p', { class: 'hint' }, 'Сплошная кривая — Стьюдент, пунктир — нормальное. Закрашены хвосты за ±2.'));
+}
+
+/** Связи между распределениями: статичная схема. */
+function vizRelations() {
+  const nodes = { bin: [80, 50, 'Биномиальное'], poi: [320, 50, 'Пуассона'], exp: [560, 50, 'Экспоненциальное'], nor: [200, 160, 'Нормальное'], stu: [470, 160, 'Стьюдента'] };
+  const edges = [['bin', 'poi', 'n → ∞, p → 0'], ['poi', 'exp', 'паузы в потоке'], ['bin', 'nor', 'n → ∞ (ЦПТ)'], ['stu', 'nor', 'df → ∞']];
+  const box = plotBox('plot', W, 210, 'Связи между распределениями'), svg = box.firstElementChild;
+  const edge = ([a, b, t]) => {
+    const [x1, y1] = nodes[a], [x2, y2] = nodes[b], dx = x2 - x1, dy = y2 - y1;
+    const k = Math.min(dx ? 70 / Math.abs(dx) : Infinity, dy ? 20 / Math.abs(dy) : Infinity);
+    const sx = x1 + dx * k, sy = y1 + dy * k, ex = x2 - dx * k, ey = y2 - dy * k;
+    return `<line class="line" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" marker-end="url(#arr)"/><text class="lab" x="${(sx + ex) / 2 + (dx && dy ? -8 : 0)}" y="${(sy + ey) / 2 - (dx && dy ? 0 : 7)}" text-anchor="${dx && dy ? 'end' : 'middle'}">${t}</text>`;
+  };
+  svg.innerHTML = `<defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--text)"/></marker></defs>` + edges.map(edge).join('') +
+    Object.values(nodes).map(([x, y, t]) => `<rect x="${x - 66}" y="${y - 17}" width="132" height="34" rx="8" fill="var(--bg)" stroke="var(--text)"/><text class="note" x="${x}" y="${y + 4}" text-anchor="middle">${t}</text>`).join('');
+  return figure('Как распределения выводятся друг из друга', box);
+}
+
+/* ---------- заметки ---------- */
+const link = (id, text) => `<a href="#/${id}">${text}</a>`;
+const ghost = (text) => `<span class="ghost" title="Заметка ещё не написана">${text}</span>`;
+
+const NOTES = {
+  probability: {
+    title: 'Вероятность', section: true,
+    body: () => `
+<p class="lead">Вероятность описывает неопределённость числами. Раздел идёт от одной случайной величины к тому, что происходит, когда наблюдений много: среднее перестаёт скакать, а его разброс принимает форму колокола.</p>
+<p>Здесь основа для всего, что ниже по разделам статистики: оценки, интервалы и проверка гипотез держатся на двух теоремах из этого раздела.</p>`,
+    kids: [['rv', 'Случайная величина', 'число, которое определяет случайный исход'], ['moments', 'Моменты', 'центр, разброс, перекос и хвосты в нескольких числах'],
+      ['lln', 'Закон больших чисел', 'среднее приближается к истинному'], ['clt', 'Центральная предельная теорема', 'разброс среднего принимает форму колокола'],
+      ['distributions', 'Распределения', 'готовые формы случайности и связи между ними']],
+  },
+  rv: {
+    title: 'Случайная величина', parent: 'probability',
+    body: () => `
+<p class="lead">Случайная величина — число, значение которого определяет случайный исход: сумма очков на кубиках, время ожидания автобуса, число кликов за день.</p>
+<h2>Закон распределения</h2>
+<p>Её описывает закон распределения: какие значения возможны и с какой вероятностью. Для дискретной величины это таблица вероятностей. Для непрерывной это плотность: вероятность попасть в промежуток равна площади под кривой над ним.</p>
+<div class="formula">P(X = k) = pₖ,   p₁ + p₂ + … = 1</div>
+<h2>Попробуйте</h2>
+<p>Бросайте и сравнивайте закрашенные столбцы с пунктиром. На малом числе опытов они расходятся, на большом совпадают. Переключитесь на сумму двух кубиков: значения уже не равновероятны, середина выпадает чаще краёв.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Одно число про всё распределение сразу даёт ${link('moments', 'моменты')}. Что происходит с частотами при росте числа опытов, объясняет ${link('lln', 'закон больших чисел')}.</p>`,
+    viz: vizRandomVariable,
+  },
+  moments: {
+    title: 'Моменты', parent: 'probability',
+    body: () => `
+<p class="lead">Закон распределения — много чисел. Моменты сжимают его до нескольких: где центр, насколько разброс, куда перекос, насколько тяжёлые хвосты.</p>
+<h2>Четыре числа</h2>
+<table>
+<tr><th>Момент</th><th>Показывает</th></tr>
+<tr><td>Среднее</td><td>точка равновесия: если точки — грузики на линейке, это место, где она не качается</td></tr>
+<tr><td>Дисперсия σ²</td><td>средний квадрат отклонения от среднего; корень σ измеряется в тех же единицах, что данные</td></tr>
+<tr><td>Асимметрия</td><td>знак говорит, в какую сторону тянется хвост</td></tr>
+<tr><td>Эксцесс</td><td>насколько хвосты тяжелее, чем у ${link('normal', 'нормального')} (у него ноль)</td></tr>
+</table>
+<div class="formula">σ² = E[(X − μ)²],   асимметрия = E[(X − μ)³] / σ³</div>
+<h2>Попробуйте</h2>
+<p>Перетащите точки. Оттяните одну далеко вправо: среднее уедет заметно сильнее медианы, а асимметрия и эксцесс вырастут. Так выглядит выброс, и поэтому среднему нельзя слепо верить на данных с хвостами.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Среднее и дисперсия задают ${link('normal', 'нормальное')} распределение целиком. Оценка этих чисел по выборке — тема ${ghost('оценивания')}.</p>`,
+    viz: vizMoments,
+  },
+  lln: {
+    title: 'Закон больших чисел', parent: 'probability',
+    body: () => `
+<p class="lead">Среднее по n независимым наблюдениям приближается к математическому ожиданию μ, когда n растёт.</p>
+<h2>Идея</h2>
+<p>Одно наблюдение ненадёжно, но случайность в среднем гасится. Типичное отклонение среднего от μ убывает как σ/√n: чтобы стать вдвое точнее, нужно вчетверо больше данных.</p>
+<div class="formula">X̄ₙ → μ  при n → ∞,   типичное отклонение ≈ σ / √n</div>
+<h2>Попробуйте</h2>
+<p>Каждая линия — отдельный эксперимент. Сначала они разбегаются, затем стягиваются к истинному среднему. Пунктир — коридор ±2σ/√n. Шкала по горизонтали логарифмическая, иначе начало было бы не разглядеть.</p>
+<!--viz-->
+<h2>Чего закон не говорит</h2>
+<p>После серии решек орёл не «должен» выпасть: монета не помнит прошлого. Среднее выравнивается не потому, что отклонения компенсируются, а потому, что новые наблюдения разбавляют старые.</p>
+<h2>Где пригодится</h2>
+<p>Закон отвечает, <em>куда</em> стремится среднее. Как оно разбросано вокруг этой точки, говорит ${link('clt', 'ЦПТ')}.</p>`,
+    viz: vizLLN,
+  },
+  clt: {
+    title: 'Центральная предельная теорема', parent: 'probability',
+    body: () => `
+<p class="lead">Среднее (или сумма) многих независимых величин с конечной дисперсией распределено почти нормально, какой бы ни была исходная величина.</p>
+<h2>Идея</h2>
+<p>${link('lln', 'Закон больших чисел')} говорит, куда стремится среднее. ЦПТ говорит, как оно разбросано вокруг: по колоколу с шириной σ/√n. Поэтому нормальное распределение встречается повсюду: многие величины — сумма множества мелких независимых вкладов.</p>
+<div class="formula">(X̄ₙ − μ) / (σ / √n)  →  N(0, 1)</div>
+<h2>Попробуйте</h2>
+<p>Выберите исходное распределение и увеличивайте n. Каждый раз берётся 3000 средних по n наблюдений. При n = 1 гистограмма повторяет форму исходного, к n ≈ 30 колокол почти готов. У скошенного экспоненциального сходится медленнее, чем у равномерного. Число под графиком — асимметрия средних: она стремится к нулю.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Из ЦПТ следует, что ${ghost('доверительный интервал')} для среднего строят по нормальному закону, а ${ghost('t-тест')} можно применять к неидеальным данным. Условие теоремы — конечная дисперсия: у очень тяжёлых хвостов она не работает.</p>`,
+    viz: vizCLT,
+  },
+  distributions: {
+    title: 'Распределения', parent: 'probability', section: true,
+    body: () => `
+<p class="lead">Распределения — готовые формы случайности. Выбирают по происхождению данных, а не по виду гистограммы.</p>
+<table>
+<tr><th>Распределение</th><th>Откуда берётся</th></tr>
+<tr><td>${link('normal', 'Нормальное')}</td><td>сумма многих малых вкладов</td></tr>
+<tr><td>${link('binomial', 'Биномиальное')}</td><td>число успехов в n независимых попытках</td></tr>
+<tr><td>${link('poisson', 'Пуассона')}</td><td>число редких событий за окно времени</td></tr>
+<tr><td>${link('exponential', 'Экспоненциальное')}</td><td>время до следующего события</td></tr>
+<tr><td>${link('student', 'Стьюдента')}</td><td>среднее малой выборки при неизвестной σ</td></tr>
+</table>
+<h2>Как они связаны</h2>
+<p>Распределения не живут по отдельности: одни получаются из других предельным переходом.</p>
+<!--viz-->
+<p>В курсе их больше двух десятков. Здесь собраны те, на которых держатся оценивание и проверка гипотез.</p>`,
+    viz: vizRelations,
+    kids: [['normal', 'Нормальное', 'колокол с двумя параметрами'], ['binomial', 'Биномиальное', 'сколько успехов из n попыток'], ['poisson', 'Пуассона', 'сколько редких событий за окно'],
+      ['exponential', 'Экспоненциальное', 'сколько ждать следующего события'], ['student', 'Стьюдента', 'колокол с тяжёлыми хвостами']],
+  },
+  normal: {
+    title: 'Нормальное', parent: 'distributions',
+    body: () => `
+<p class="lead">Колокол, заданный двумя числами: центром μ и разбросом σ. Симметричный, с быстро затухающими хвостами.</p>
+<h2>Идея</h2>
+<p>Он везде встречается из-за ${link('clt', 'ЦПТ')}. И им удобно пользоваться: μ и σ задают его целиком, а сумма независимых нормальных величин снова нормальна. Главное, что стоит помнить, — какая доля лежит в пределах одного, двух и трёх σ от центра.</p>
+<div class="formula">f(x) = exp(−(x − μ)² / 2σ²) / (σ √(2π))</div>
+<h2>Попробуйте</h2>
+<p>В режиме «68–95–99,7» меняйте μ и σ: доли внутри полос не меняются, сдвигается и растягивается только кривая. В режиме порога двигайте t: площадь слева от него — вероятность, что величина окажется меньше t.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>На нём стоит большинство классических методов. Когда σ приходится оценивать по малой выборке, вместо него берут ${link('student', 'распределение Стьюдента')}.</p>`,
+    viz: vizNormal,
+  },
+  binomial: {
+    title: 'Биномиальное', parent: 'distributions',
+    body: () => `
+<p class="lead">Число успехов в n независимых попытках, в каждой из которых успех наступает с вероятностью p: сколько из ста посетителей купят, сколько орлов в двадцати бросках.</p>
+<div class="formula">P(X = k) = C(n, k) · pᵏ · (1 − p)ⁿ⁻ᵏ,   среднее np,   дисперсия np(1 − p)</div>
+<h2>Попробуйте</h2>
+<p>Меняйте n и p. При p = 0,5 столбцы симметричны, при малом p скошены вправо. Включите наложение нормальной кривой: с ростом n она ложится точно по столбцам. Это ${link('clt', 'ЦПТ')}: число успехов — сумма n величин «0 или 1».</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Конверсия, доля кликов, доля брака. При большом n и малом p биномиальное превращается в ${link('poisson', 'распределение Пуассона')}.</p>`,
+    viz: vizBinomial,
+  },
+  poisson: {
+    title: 'Пуассона', parent: 'distributions',
+    body: () => `
+<p class="lead">Число событий за окно времени, когда события редкие, независимые и идут с постоянной средней скоростью λ: звонки за час, ошибки сервера за минуту.</p>
+<h2>Идея</h2>
+<p>Это предел ${link('binomial', 'биномиального')}: делим окно на n мелких кусочков, в каждом событие происходит с вероятностью λ/n, n → ∞. У распределения один параметр, и λ одновременно равно среднему и дисперсии.</p>
+<div class="formula">P(X = k) = λᵏ · e^(−λ) / k!</div>
+<h2>Попробуйте</h2>
+<p>Столбцы — Пуассон с параметром λ, кружки — биномиальное с n попытками и p = λ/n. Тяните n вверх: кружки садятся на столбцы, а число расхождения падает.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Паузы между такими событиями распределены ${link('exponential', 'экспоненциально')}. Равенство среднего и дисперсии — быстрая проверка, похожи ли данные на пуассоновские.</p>`,
+    viz: vizPoisson,
+  },
+  exponential: {
+    title: 'Экспоненциальное', parent: 'distributions',
+    body: () => `
+<p class="lead">Время ожидания до следующего события в потоке. Если события приходят со скоростью λ в единицу времени, паузы между ними распределены экспоненциально.</p>
+<div class="formula">f(t) = λ · e^(−λt),   P(T &gt; t) = e^(−λt),   среднее 1/λ</div>
+<h2>Отсутствие памяти</h2>
+<p>Сколько вы уже ждали, не влияет на оставшееся время: P(T &gt; s + t | T &gt; s) = P(T &gt; t). Это единственное непрерывное распределение с таким свойством, и оно же делает поток событий «без последействия».</p>
+<h2>Попробуйте</h2>
+<p>Сверху поток событий и паузы между ними. Двигайте «уже ждали» s и «ещё ждать» t: вероятность дождаться за t остаётся той же, сколько бы ни прошло до этого.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Число событий в окне при таком потоке — ${link('poisson', 'Пуассон')}, а паузы между ними — экспоненциальное. Это две стороны одного процесса.</p>`,
+    viz: vizExponential,
+  },
+  student: {
+    title: 'Стьюдента', parent: 'distributions',
+    body: () => `
+<p class="lead">Распределение среднего, делённого на его оценённую погрешность, когда σ неизвестна и оценена по той же малой выборке. Похоже на ${link('normal', 'нормальное')}, но с тяжёлыми хвостами: сама оценка σ шумит.</p>
+<div class="formula">t = (X̄ − μ) / (s / √n)  ~  t(n − 1)</div>
+<h2>Идея</h2>
+<p>Единственный параметр — число степеней свободы df (для среднего df = n − 1). При малом df «редкие» отклонения случаются заметно чаще, а интервал приходится делать шире. При df → ∞ распределение становится нормальным.</p>
+<h2>Попробуйте</h2>
+<p>Опускайте df: хвосты за ±2 разрастаются. При df = 5 вероятность отклонения больше двух — около 10% вместо 4,55%, а множитель для 95% интервала — 2,57 вместо 1,96.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>В ${ghost('t-тесте')} и в ${ghost('доверительном интервале')} для среднего при небольшой выборке.</p>`,
+    viz: vizStudent,
+  },
+};
+const ORDER = ['probability', 'rv', 'moments', 'lln', 'clt', 'distributions', 'normal', 'binomial', 'poisson', 'exponential', 'student'];
+
+/* ---------- страницы ---------- */
+const tree = document.getElementById('tree'), main = document.getElementById('main');
+function renderTree(current) {
+  const item = (id) => {
+    const n = NOTES[id], kids = ORDER.filter((k) => NOTES[k].parent === id);
+    return `<li><a href="#/${id}"${id === current ? ' aria-current="page"' : ''}>${n.title}</a>${kids.length ? `<ul>${kids.map(item).join('')}</ul>` : ''}</li>`;
+  };
+  tree.innerHTML = `<ul><li><span class="item top">Математика</span><ul><li><span class="item top">Статистика</span><ul>${item('probability')}` +
+    ['Оценивание', 'Гипотезы и A/B', 'Зависимости', 'Теория информации'].map((t) => `<li><span class="item later" title="Этот раздел ещё не показан">${t}</span></li>`).join('') + '</ul></li></ul></li></ul>';
+}
+function render() {
+  const id = (location.hash.match(/^#\/(\w+)/) || [])[1];
+  const note = NOTES[id] ?? NOTES.probability, key = NOTES[id] ? id : 'probability';
+  renderTree(key);
+  const chain = []; for (let n = note; n; n = NOTES[n.parent]) chain.unshift(n === note ? n.title : link(Object.keys(NOTES).find((k) => NOTES[k] === n), n.title));
+  const i = ORDER.indexOf(key), prev = ORDER[i - 1], next = ORDER[i + 1];
+  main.innerHTML = `<div class="crumbs">Математика / Статистика / ${chain.join(' / ')}</div><h1>${note.title}</h1>` +
+    note.body().replace('<!--viz-->', '<div id="viz-slot"></div>') +
+    (note.kids && !note.viz ? '' : '') +
+    (note.kids ? `<h2>Темы раздела</h2><ul class="kids">${note.kids.map(([k, t, d]) => `<li><a href="#/${k}">${t}<small>${d}</small></a></li>`).join('')}</ul>` : '') +
+    `<div class="pager"><span>${prev ? `← ${link(prev, NOTES[prev].title)}` : ''}</span><span>${next ? `${link(next, NOTES[next].title)} →` : ''}</span></div>`;
+  const slot = document.getElementById('viz-slot');
+  if (slot && note.viz) slot.replaceWith(note.viz()); else slot?.remove();
+  document.title = `${note.title} — прототип D`;
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>
