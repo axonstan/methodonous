@@ -1,5 +1,5 @@
 /** Every visualization an article may ask for. Add the folder, its id here and a line in registry.ts. */
-export const VIZ_IDS = ['derivative', 'prompt-injection', 'rv', 'pmf', 'pdf', 'cdf', 'survival', 'ppf', 'distribution-relations', 'uniform', 'bernoulli', 'binomial', 'normal', 'student', 'poisson', 'exponential'] as const;
+export const VIZ_IDS = ['derivative', 'prompt-injection', 'rv', 'pmf', 'pdf', 'cdf', 'survival', 'ppf', 'distribution-relations', 'uniform', 'bernoulli', 'binomial', 'normal', 'student', 'poisson', 'exponential', 'moments-table', 'mean', 'variance', 'skewness', 'kurtosis'] as const;
 
 export type VizId = (typeof VIZ_IDS)[number];
 

@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
 import { type Scale } from './plot';
 
 /** A chart. Graphs are not mirrored: the x axis grows to the right in every language. */
@@ -7,15 +7,17 @@ export function Plot({
   label,
   children,
   className,
+  svgRef,
 }: {
   scale: Scale;
   label: string;
   children: ReactNode;
   className?: string;
+  svgRef?: Ref<SVGSVGElement>;
 }) {
   return (
     <div className={className ? `plot ${className}` : 'plot'}>
-      <svg viewBox={`0 0 ${scale.width} ${scale.height}`} direction="ltr" role="img" aria-label={label}>
+      <svg ref={svgRef} viewBox={`0 0 ${scale.width} ${scale.height}`} direction="ltr" role="img" aria-label={label}>
         {children}
       </svg>
     </div>

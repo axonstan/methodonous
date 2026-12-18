@@ -20,4 +20,9 @@ export const VIZ: Record<VizId, () => Promise<{ default: ComponentType<VizProps>
   student: () => import('./student/Student'),
   poisson: () => import('./poisson/Poisson'),
   exponential: () => import('./exponential/Exponential'),
+  'moments-table': () => import('./moments-table/MomentsTable'),
+  mean: () => import('./mean/Mean'),
+  variance: () => import('./variance/Variance'),
+  skewness: () => import('./skewness/Skewness'),
+  kurtosis: () => import('./kurtosis/Kurtosis'),
 };

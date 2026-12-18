@@ -71,3 +71,13 @@ test('histogram counts only values inside the range and its density integrates t
   expect(area).toBeCloseTo(3 / 5, 12);
   expect(h.centers).toEqual([0.25, 0.75]);
 });
+
+test('categorical draw follows the given probabilities', async () => {
+  const { randCategorical } = await import('@/viz/stats/sample');
+  const rng = mulberry32(5);
+  const hits = [0, 0, 0];
+  for (let i = 0; i < 30000; i++) hits[randCategorical(rng, [0.2, 0.3, 0.5])]++;
+  expect(hits[0] / 30000).toBeCloseTo(0.2, 1);
+  expect(hits[2] / 30000).toBeCloseTo(0.5, 1);
+  expect(randCategorical(() => 0.999999, [0.5, 0.5])).toBe(1);
+});
