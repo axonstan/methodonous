@@ -44,7 +44,7 @@ export async function ArticleBody({ tree, locale }: { tree: Root; locale: Locale
     ),
   );
   const t = await getTranslations({ locale, namespace: 'viz' });
-  const texts = { loading: t('loading'), note: t('note'), failed: t('failed') };
+  const texts = { loading: t('loading'), note: t('note'), failed: t('failed'), reset: t('reset') };
 
   const Slot = (props: { 'data-viz': VizId }) => (
     <VizSlot id={props['data-viz']} labels={labels.get(props['data-viz'])!} locale={locale} texts={texts} />

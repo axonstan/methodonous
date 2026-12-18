@@ -46,6 +46,7 @@
   "viz": {
     "loading": "The visualization is loading…",
     "failed": "The visualization does not work. The rest of the article is available.",
-    "note": "There is an interactive visualization here. It needs JavaScript."
+    "note": "There is an interactive visualization here. It needs JavaScript.",
+    "reset": "Reset"
   }
 }

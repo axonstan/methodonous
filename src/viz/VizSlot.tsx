@@ -12,11 +12,15 @@ export interface VizSlotTexts {
   /** Shown in the built page: stays if scripts never run. */
   note: string;
   failed: string;
+  /** The label of the button that returns a visualization to its start. */
+  reset: string;
 }
 
 /** The place of a visualization in an article. Each slot has its own state. */
 export function VizSlot({ id, texts, ...props }: VizProps & { id: VizId; texts: VizSlotTexts }) {
   const hydrated = useHydrated();
+  /** Changing the key makes the visualization start over with fresh state. */
+  const [run, setRun] = useState(0);
   const [loaded, setLoaded] = useState<{ Viz: ComponentType<VizProps> } | 'failed'>();
 
   useEffect(() => {
@@ -32,12 +36,19 @@ export function VizSlot({ id, texts, ...props }: VizProps & { id: VizId; texts: 
 
   return (
     <figure className="viz" data-viz={id}>
-      <figcaption>{props.labels.title}</figcaption>
+      <div className="viz-head">
+        <figcaption>{props.labels.title}</figcaption>
+        {loaded && loaded !== 'failed' && (
+          <button type="button" onClick={() => setRun((n) => n + 1)}>
+            {texts.reset}
+          </button>
+        )}
+      </div>
       {loaded === 'failed' ? (
         <p role="alert">{texts.failed}</p>
       ) : loaded ? (
         <VizBoundary message={texts.failed}>
-          <loaded.Viz {...props} />
+          <loaded.Viz key={run} {...props} />
         </VizBoundary>
       ) : (
         <p>{hydrated ? texts.loading : texts.note}</p>
