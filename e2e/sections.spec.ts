@@ -12,6 +12,30 @@ async function openMap(page: Page, address = '/ru/knowledge') {
   await worldReady(page);
 }
 
+test('contents stay available beside a leaf article and the graph controls work with the tree hidden', async ({ page }) => {
+  await openMap(page, '/ru/knowledge?e=sec');
+  const contents = page.locator('.contents-toggle');
+  await expect(page.getByRole('heading', { name: 'Содержание' })).toBeVisible();
+  await expect(contents).toHaveAttribute('aria-expanded', 'true');
+  await tree(page).getByRole('link', { name: 'Эпсилон' }).click();
+  await expect(tree(page).locator('[aria-current="page"]')).toHaveText('Эпсилон');
+  const panels = page.locator('.map-panel, .article-frame');
+  const widths = await panels.evaluateAll((items) => items.map((item) => item.clientWidth));
+  expect(widths[0]).toBe(widths[1]);
+  await expect(tree(page).locator('.topic-list').first()).toHaveCSS('font-size', '17px');
+  await expect(page.getByRole('article')).toHaveCSS('font-size', '17px');
+  await button(page, 'Скрыть содержание').click();
+  await expect(tree(page)).toBeHidden();
+  await expect(page.getByRole('article')).toBeVisible();
+  await page.getByRole('link', { name: 'К карте' }).click();
+  await expect(contents).toHaveAttribute('aria-expanded', 'false');
+  await button(page, 'Раскрыть всё').click();
+  await button(page, '3D').click();
+  await expect(node(page, 'delta')).toBeVisible();
+  await button(page, 'Показать содержание').click();
+  await expect(tree(page).locator('li')).toHaveCount(11);
+});
+
 test('independent branches, history, mode, distance and language', async ({ page }) => {
   const errors = watchErrors(page);
   await openMap(page);

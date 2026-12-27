@@ -19,6 +19,7 @@ export function TopicList() {
   const article = (topic: MapTopic) => ({
     href: `/${locale}/knowledge/${topic.slug}${query}`,
     prefetch: false,
+    'aria-current': route.kind === 'topic' && route.slug === topic.slug ? 'page' as const : undefined,
     onClick: (event: React.MouseEvent) => {
       if (topic.state !== 'untranslated') return;
       event.preventDefault();

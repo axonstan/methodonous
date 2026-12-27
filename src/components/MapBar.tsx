@@ -9,18 +9,8 @@ export function MapBar() {
   if (!enabled) return null;
   const all = data.topics.filter((n) => n.section).map((n) => n.slug);
   return (
-    <div className="map-bar" role="group" aria-label={t('views')}>
-      {(['2d', '3d'] as const).map((mode) => (
-        <button
-          key={mode}
-          type="button"
-          aria-pressed={view.mode === mode}
-          onClick={() => view.mode !== mode && changeMap({ mode })}
-        >
-          {mode.toUpperCase()}
-        </button>
-      ))}
-      <label>
+    <div className="map-bar">
+      <label className="map-group">
         {t(view.mode === '3d' ? 'layers' : 'distance')}
         <input
           type="range"
@@ -32,12 +22,14 @@ export function MapBar() {
         />
         <span dir="ltr">{view.step}/5</span>
       </label>
-      <button type="button" disabled={view.expanded.length === all.length} onClick={() => changeMap({ expanded: all })}>
-        {t('expandAll')}
-      </button>
-      <button type="button" disabled={!view.expanded.length} onClick={() => changeMap({ expanded: [] })}>
-        {t('collapseAll')}
-      </button>
+      <div className="map-group">
+        <button type="button" disabled={view.expanded.length === all.length} onClick={() => changeMap({ expanded: all })}>
+          {t('expandAll')}
+        </button>
+        <button type="button" disabled={!view.expanded.length} onClick={() => changeMap({ expanded: [] })}>
+          {t('collapseAll')}
+        </button>
+      </div>
     </div>
   );
 }

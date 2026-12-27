@@ -1,12 +1,14 @@
-import { MapBar } from './MapBar';
+'use client';
+
+import { useWorld } from '@/world/WorldContext';
 import { TopicList } from './TopicList';
 
-/** The side of every view of the map: its name, the way through it and all topics. */
+/** The complete tree for the static page and browsers without WebGL. */
 export function MapPanel({ title }: { title: React.ReactNode }) {
+  if (useWorld().enabled) return null;
   return (
     <section className="map-panel">
       <h1>{title}</h1>
-      <MapBar />
       <TopicList />
     </section>
   );

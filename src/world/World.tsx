@@ -9,6 +9,7 @@ import { useDocumentHidden, useMediaQuery, useThemeColors } from './browser';
 import { FOV, HOME_CENTER, type SceneView, type View } from './camera';
 import { layoutGraph } from '@/content/layout';
 import { dragTracker } from './gesture';
+import { MapBar } from '@/components/MapBar';
 import { Graph } from './Graph';
 import { Hero, type Turn } from './Hero';
 import { MiniMap } from './MiniMap';
@@ -28,6 +29,7 @@ export default function World() {
     mode,
     sceneTopic,
     scene: input,
+    changeMap,
     openNode,
     openTopic,
     query,
@@ -163,6 +165,7 @@ export default function World() {
       }}
     >
       <Canvas
+        style={{ position: 'absolute', inset: 0 }}
         aria-hidden="true"
         dpr={[1, 1.75]}
         frameloop={covered || hidden ? 'never' : 'always'}
@@ -246,37 +249,57 @@ export default function World() {
         ))}
       </div>
       {view.kind === 'map' && (
-        <div className="map-zoom" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="map-camera" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="map-group" role="group" aria-label={t('views')}>
+            {(['2d', '3d'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={map.mode === mode}
+                onClick={() => map.mode !== mode && changeMap({ mode })}
+              >
+                {mode.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          {last && (
+            <button type="button" onClick={() => setOverview(!overview)}>
+              {t(overview ? 'focus' : 'overviewMap')}
+            </button>
+          )}
+          {map.mode === '3d' && (
+            <div className="map-group">
+              {(['angle', 'top', 'side'] as const).map((preset) => (
+                <button
+                  type="button"
+                  key={preset}
+                  aria-pressed={angle === preset}
+                  onClick={() => {
+                    setAngle(preset);
+                    deep.current.yaw = preset === 'angle' ? 0.35 : 0;
+                    deep.current.pitch = { angle: 0.85, top: 0.04, side: 1.5 }[preset];
+                  }}
+                >
+                  {t(preset)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {view.kind === 'map' && (
+        <div className="map-controls" onPointerDown={(event) => event.stopPropagation()}>
+          <MapBar />
+        </div>
+      )}
+      {view.kind === 'map' && (
+        <div className="map-zoom map-group" onPointerDown={(event) => event.stopPropagation()}>
           <button type="button" aria-label={t('zoomIn')} onClick={() => zoomBy(1.25)}>
             +
           </button>
           <button type="button" aria-label={t('zoomOut')} onClick={() => zoomBy(0.8)}>
             −
           </button>
-        </div>
-      )}
-      {view.kind === 'map' && (
-        <div className="map-camera" onPointerDown={(event) => event.stopPropagation()}>
-          {last && (
-            <button type="button" onClick={() => setOverview(!overview)}>
-              {t(overview ? 'focus' : 'overviewMap')}
-            </button>
-          )}
-          {map.mode === '3d' &&
-            (['angle', 'top', 'side'] as const).map((preset) => (
-              <button
-                type="button"
-                key={preset}
-                aria-pressed={angle === preset}
-                onClick={() => {
-                  setAngle(preset);
-                  deep.current.yaw = preset === 'angle' ? 0.35 : 0;
-                  deep.current.pitch = { angle: 0.85, top: 0.04, side: 1.5 }[preset];
-                }}
-              >
-                {t(preset)}
-              </button>
-            ))}
         </div>
       )}
       {scene?.module && (

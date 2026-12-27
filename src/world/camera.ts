@@ -32,7 +32,7 @@ export function cameraPose(view: View, { aspect, zoom, free = 1 }: { aspect: num
 export const NARROW = 720;
 
 /** Width of the article panel; the CSS of `.article-frame[data-mode='panel']` matches it. */
-export const panelWidth = (viewport: number) => (viewport < NARROW ? 0 : Math.min(viewport * 0.46, 576));
+export const panelWidth = (viewport: number) => (viewport < NARROW ? 0 : Math.min(viewport * 0.34, 416));
 
 /** How far to move the picture so that its centre is in the middle of the free area. */
 export function panelShift(viewport: number, rtl: boolean) {

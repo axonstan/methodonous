@@ -14,6 +14,9 @@
   },
   "map": {
     "title": "Knowledge map",
+    "contents": "Contents",
+    "hideContents": "Hide contents",
+    "showContents": "Show contents",
     "topics": "Topics",
     "linked": "Linked:",
     "views": "Map view",

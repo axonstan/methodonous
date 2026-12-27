@@ -57,9 +57,9 @@ test('the map stays in view on a narrow screen and zoom moves closer', () => {
 });
 
 test('the view moves away from the panel, mirrored right to left', () => {
-  expect(panelShift(1200, false)).toBe(276);
-  expect(panelShift(1200, true)).toBe(-276);
-  expect(panelShift(2000, false)).toBe(288);
+  expect(panelShift(1200, false)).toBe(204);
+  expect(panelShift(1200, true)).toBe(-204);
+  expect(panelShift(2000, false)).toBe(208);
   expect(panelShift(375, false)).toBe(0);
 });
 
