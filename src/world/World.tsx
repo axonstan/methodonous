@@ -176,13 +176,14 @@ export default function World() {
           <>
             <fog attach="fog" args={[colors.bg, 60, 140]} />
             <Rig view={view} rtl={direction(locale) === 'rtl'} controls={controls} still={still} />
-            <Hero
-              colors={colors}
-              still={still}
-              turn={hero}
-              // The graph stands inside the shell. To bring the knot back, comment out the next line.
-              graph={<MiniMap data={data} colors={colors} still={still} />}
-            />
+            {view.kind === 'home' && (
+              <Hero
+                colors={colors}
+                still={still}
+                turn={hero}
+                graph={<MiniMap data={data} colors={colors} still={still} />}
+              />
+            )}
             <Graph
               layout={layout}
               still={still}
