@@ -61,7 +61,11 @@ test('on a narrow screen the article takes the whole width', async ({ page }) =>
   await page.setViewportSize({ width: 375, height: 740 });
   await openFromMap(page, 'ru', 'Темы', 'Гамма');
   expect((await frame(page).boundingBox())!.width).toBe(375);
+  await expect(page.getByRole('button', { name: 'Развернуть' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Показать содержание' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.getByRole('link', { name: 'К карте' }).click();
+  await expect(page).toHaveURL(/\/ru\/knowledge$/);
 });
 
 test('expanding and collapsing keeps the reading position', async ({ page }) => {

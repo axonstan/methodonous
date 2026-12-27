@@ -40,19 +40,16 @@ export function ArticleFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="article-frame" data-mode={mode} ref={frame}>
       <div className="article-tools">
-        {mode === 'panel' ? (
-          <button type="button" onClick={() => switchTo('full')}>
-            {t('expand')}
+        <Link href={mapHref(locale) + query}>
+          <span aria-hidden="true">←</span>
+          {t('toMap')}
+        </Link>
+        {enabled && (mode === 'panel' || visited) && (
+          <button type="button" onClick={() => switchTo(mode === 'panel' ? 'full' : 'panel')}>
+            {t(mode === 'panel' ? 'expand' : 'collapse')}
+            <span aria-hidden="true">{mode === 'panel' ? '↗' : '↙'}</span>
           </button>
-        ) : (
-          visited &&
-          enabled && (
-            <button type="button" className="collapse" onClick={() => switchTo('panel')}>
-              {t('collapse')}
-            </button>
-          )
         )}
-        <Link href={mapHref(locale) + query}>{t('toMap')}</Link>
       </div>
       {children}
     </div>
