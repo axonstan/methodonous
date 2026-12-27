@@ -36,7 +36,7 @@ export function Hero({
       knot.current.rotation.x += step * 0.4;
       knot.current.rotation.y += step * 0.3;
     }
-  });
+  }, -2);
 
   return (
     <group position={HOME_CENTER}>

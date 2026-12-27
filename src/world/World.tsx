@@ -4,9 +4,10 @@ import { Canvas } from '@react-three/fiber';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Quaternion } from 'three';
 import { direction, type Locale } from '@/config/languages';
 import { useDocumentHidden, useMediaQuery, useThemeColors } from './browser';
-import { FOV, HOME_CENTER, type SceneView, type View } from './camera';
+import { FOV, HOME_CENTER, HOME_DISTANCE, type SceneView, type View } from './camera';
 import { layoutGraph } from '@/content/layout';
 import { dragTracker } from './gesture';
 import { MapBar } from '@/components/MapBar';
@@ -53,6 +54,7 @@ export default function World({ inert }: { inert: boolean }) {
   const controls = map.mode === '2d' ? flat : deep;
   const [angle, setAngle] = useState<string>('angle');
   const hero = useRef<Turn>({ yaw: 0, pitch: 0 });
+  const orientation = useRef(new Quaternion());
   const drag = useRef(dragTracker());
   const dragged = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -170,19 +172,26 @@ export default function World({ inert }: { inert: boolean }) {
         aria-hidden="true"
         dpr={[1, 1.75]}
         frameloop={covered || hidden ? 'never' : 'always'}
-        camera={{ fov: FOV, near: 0.1, far: 300, position: [HOME_CENTER[0], HOME_CENTER[1], HOME_CENTER[2] + 9] }}
+        camera={{ fov: FOV, near: 0.1, far: 300, position: [HOME_CENTER[0], HOME_CENTER[1], HOME_CENTER[2] + HOME_DISTANCE] }}
         onCreated={() => setReady(true)}
       >
         {colors.bg && (
           <>
             <fog attach="fog" args={[colors.bg, 60, 140]} />
-            <Rig view={view} rtl={direction(locale) === 'rtl'} controls={controls} still={still} />
+            <Rig
+              view={view}
+              rtl={direction(locale) === 'rtl'}
+              controls={controls}
+              still={still}
+              color={colors.node}
+              orientation={orientation}
+            />
             {view.kind === 'home' && (
               <Hero
                 colors={colors}
                 still={still}
                 turn={hero}
-                graph={<MiniMap data={data} colors={colors} still={still} />}
+                graph={<MiniMap data={data} colors={colors} still={still} orientation={orientation} />}
               />
             )}
             <Graph
@@ -190,6 +199,7 @@ export default function World({ inert }: { inert: boolean }) {
               still={still}
               colors={colors}
               controls={controls}
+              orientation={orientation}
               labels={labels}
               canvas={canvas}
               hover={hover}

@@ -156,6 +156,6 @@ export function createProjection() {
           });
         })
       : [];
-    return { at, discs, opened, parents };
+    return { at, discs, opened, parents, rotation };
   };
 }

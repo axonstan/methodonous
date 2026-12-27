@@ -1,7 +1,7 @@
 'use client';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import type { Group } from 'three';
+import type { Group, Quaternion } from 'three';
 import { layoutGraph, MAP_RADIUS } from '@/content/layout';
 import type { useThemeColors } from './browser';
 import type { MapData } from './data';
@@ -11,10 +11,12 @@ export function MiniMap({
   data,
   colors,
   still,
+  orientation,
 }: {
   data: MapData;
   colors: ReturnType<typeof useThemeColors>;
   still: boolean;
+  orientation: React.RefObject<Quaternion>;
 }) {
   const spin = useRef<Group>(null);
   const { nodes, segments } = useMemo(() => {
@@ -28,7 +30,8 @@ export function MiniMap({
   }, [data]);
   useFrame((_, dt) => {
     if (!still) spin.current!.rotation.y += Math.min(dt, 0.05) * 0.12;
-  });
+    spin.current!.getWorldQuaternion(orientation.current);
+  }, -1);
   return (
     <group ref={spin} scale={2.3 / MAP_RADIUS}>
       <lineSegments>

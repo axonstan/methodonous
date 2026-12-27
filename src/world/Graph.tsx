@@ -2,6 +2,7 @@
 
 import { useFrame } from '@react-three/fiber';
 import { useState, type RefObject } from 'react';
+import { Euler, type Quaternion } from 'three';
 import type { Layout } from '@/content/layout';
 import type { Controls } from './Rig';
 import type { useThemeColors } from './browser';
@@ -12,6 +13,7 @@ interface Props {
   still: boolean;
   colors: ReturnType<typeof useThemeColors>;
   controls: RefObject<Controls>;
+  orientation: RefObject<Quaternion>;
   labels: RefObject<Map<string, HTMLButtonElement>>;
   canvas: RefObject<HTMLCanvasElement | null>;
   hover: RefObject<string | undefined>;
@@ -19,8 +21,9 @@ interface Props {
   article?: string;
 }
 
-export function Graph({ layout, still, colors, controls, labels, canvas, hover, aim, article }: Props) {
+export function Graph({ layout, still, colors, controls, orientation, labels, canvas, hover, aim, article }: Props) {
   const [project] = useState(createProjection);
+  const [turn] = useState(() => new Euler());
   useFrame((_, dt) => {
     const el = canvas.current;
     const context = el?.getContext('2d');
@@ -35,7 +38,9 @@ export function Graph({ layout, still, colors, controls, labels, canvas, hover, 
     }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    const { at, discs, opened, parents } = project(layout, w, h, controls.current, still, aim, article, dt);
+    const { at, discs, opened, parents, rotation } = project(layout, w, h, controls.current, still, aim, article, dt);
+    // The projected graph rotates in the screen plane first, then tilts around X.
+    orientation.current.setFromEuler(turn.set(-rotation.pitch, 0, -rotation.yaw));
     const { nodes, edges, hierarchy } = layout;
     const focus = hover.current && at.has(hover.current) ? hover.current : article;
     const chain = new Set<string>();
@@ -157,6 +162,6 @@ export function Graph({ layout, still, colors, controls, labels, canvas, hover, 
         label.style.transform = `translate(${slot[0]}px,${slot[1]}px)`;
       }
     }
-  });
+  }, -1);
   return null;
 }

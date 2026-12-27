@@ -1,9 +1,9 @@
 'use client';
 
 import { useFrame } from '@react-three/fiber';
-import { useRef } from 'react';
-import { Euler, type PerspectiveCamera, Vector3 } from 'three';
-import { cameraPose, mapAspect, panelShift, type SceneView, sheetShift, type View } from './camera';
+import { useMemo, useRef } from 'react';
+import { Euler, type Group, type PerspectiveCamera, type Points, type Quaternion, Vector3 } from 'three';
+import { cameraPose, homeDistance, mapAspect, panelShift, type SceneView, sheetShift, type View } from './camera';
 
 export interface Controls {
   yaw: number;
@@ -16,19 +16,37 @@ export interface Controls {
 const point = new Vector3();
 const turn = new Euler();
 
+// Keep the original scattering across visits and changes of view.
+function dust() {
+  let seed = 11;
+  const positions = new Float32Array(900 * 3);
+  for (let i = 0; i < positions.length; i++) {
+    seed = (seed * 16807) % 2147483647;
+    positions[i] = (seed / 2147483647 - 0.5) * 26;
+  }
+  return positions;
+}
+
 /** One camera for every screen: it glides to whatever the address asks for. */
 export function Rig({
   view,
   rtl,
   controls,
   still,
+  color,
+  orientation,
 }: {
   view: View | SceneView;
   rtl: boolean;
   controls: React.RefObject<Controls>;
   still: boolean;
+  color: string;
+  orientation: React.RefObject<Quaternion>;
 }) {
-  const current = useRef<{ position: Vector3; target: Vector3; x: number; y: number }>(null);
+  const current = useRef<{ position: Vector3; target: Vector3; x: number; y: number; cloudDistance: number }>(null);
+  const cloud = useRef<Group>(null);
+  const dustPoints = useRef<Points>(null);
+  const positions = useMemo(() => dust(), []);
 
   useFrame(({ camera, size }, delta) => {
     const { yaw, pitch, zoom } = controls.current;
@@ -61,17 +79,17 @@ export function Rig({
       if (view.kind === 'home') y = Math.round(reserve / 2);
       // Keep the picture in the middle of what the panel or the topic list leaves free.
       if (view.kind === 'focus') x = panelShift(size.width, rtl);
-      if (view.kind === 'map') {
-        x = sheet.x + controls.current.x;
-        y = sheet.y + controls.current.y;
-      }
+      if (view.kind === 'map') ({ x, y } = sheet);
     }
 
+    // Keep the home perspective for the dust independently of the graph's zoom.
+    const cloudDistance = view.kind === 'home' ? pose.position[2] - pose.target[2] : homeDistance(size.width / size.height);
     const state = (current.current ??= {
       position: new Vector3(...pose.position),
       target: new Vector3(...pose.target),
       x,
       y,
+      cloudDistance,
     });
     const k = still ? 1 : 1 - Math.exp(-Math.min(delta, 0.1) * 4);
     state.position.lerp(point.set(...pose.position), k);
@@ -81,8 +99,28 @@ export function Rig({
 
     camera.position.copy(state.position);
     camera.lookAt(state.target);
-    (camera as PerspectiveCamera).setViewOffset(size.width, size.height, state.x, state.y, size.width, size.height);
+    // The graph pans directly under the pointer. Only the camera flight is eased.
+    const pan = view.kind === 'map' ? controls.current : undefined;
+    (camera as PerspectiveCamera).setViewOffset(
+      size.width, size.height, state.x + (pan?.x ?? 0), state.y + (pan?.y ?? 0), size.width, size.height,
+    );
+
+    state.cloudDistance += (cloudDistance - state.cloudDistance) * k;
+    const group = cloud.current!;
+    group.position.copy(camera.position);
+    group.position.z -= state.cloudDistance;
+    group.quaternion.copy(orientation.current);
+    if (!still && view.kind === 'map') dustPoints.current!.rotation.y -= Math.min(delta, 0.05) * 0.02;
   });
 
-  return null;
+  return (
+    <group ref={cloud} visible={view.kind !== 'scene'}>
+      <points ref={dustPoints}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        </bufferGeometry>
+        <pointsMaterial color={color} size={0.05} fog={false} />
+      </points>
+    </group>
+  );
 }

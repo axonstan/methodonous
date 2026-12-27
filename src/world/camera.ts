@@ -9,12 +9,16 @@ export type SceneView = { kind: 'scene'; point: Point; camera: (aspect: number) 
 export const FOV = 50;
 /** The home composition sits in front of the map: flying there crosses the world. */
 export const HOME_CENTER: Point = [0, 0, 60];
-const HOME_DISTANCE = 9;
+export const HOME_DISTANCE = 9;
 const FOCUS_DISTANCE = 9;
 
 const halfTan = Math.tan((FOV * Math.PI) / 360);
 /** Distance at which a sphere of this radius fits the narrower side of the screen. */
 const fit = (radius: number, aspect: number) => radius / (halfTan * Math.min(1, aspect));
+
+export function homeDistance(aspect: number, free = 1) {
+  return Math.max(HOME_DISTANCE, fit(3.2, aspect), 3.2 / (halfTan * free));
+}
 
 /**
  * `free` is the share of the screen height the home text leaves for the picture:
@@ -24,7 +28,7 @@ export function cameraPose(view: View, { aspect, zoom, free = 1 }: { aspect: num
   const target: Point = view.kind === 'home' ? HOME_CENTER : view.kind === 'focus' ? view.point : [0, 0, 0];
   const distance =
     view.kind === 'home'
-      ? Math.max(HOME_DISTANCE, fit(3.2, aspect), 3.2 / (halfTan * free))
+      ? homeDistance(aspect, free)
       : (view.kind === 'focus' ? FOCUS_DISTANCE : fit(MAP_RADIUS * 1.15, aspect)) / zoom;
   return { target, position: [target[0], target[1], target[2] + distance] as Point };
 }

@@ -354,7 +354,6 @@ span.theme-toggle {
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
-  background: var(--bg);
 }
 
 .world[data-view='map'] {
