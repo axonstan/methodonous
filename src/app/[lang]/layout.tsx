@@ -21,7 +21,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Promise<Metadata> {
   const locale = await pageLocale(params);
   const t = await getTranslations({ locale, namespace: 'site' });
-  return { title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` }, description: t('description') };
+  return { title: SITE_NAME, description: t('description') };
 }
 
 export default async function LocaleLayout({ children, params }: LayoutProps<'/[lang]'>) {
