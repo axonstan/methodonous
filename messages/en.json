@@ -22,17 +22,14 @@
     "views": "Map view",
     "overview": "Section article",
     "article": "article",
-    "distance": "Parent to child",
+    "distance": "Distance",
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
-    "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out",
     "focus": "Last branch",
     "overviewMap": "Whole graph",
     "angle": "Angled",
     "top": "Top",
-    "side": "Side",
-    "layers": "Layer spacing"
+    "side": "Side"
   },
   "notFound": {
     "title": "Page not found",

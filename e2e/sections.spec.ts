@@ -136,7 +136,23 @@ for (const width of [360, 1280]) {
         await button(page, mode).tap();
         await button(page, 'Раскрыть всё').tap();
         await expect(page.locator('.world-node')).toHaveCount(11);
-        await expect(tree(page).locator('li')).toHaveCount(11);
+        if (width === 360) {
+          await expect(tree(page)).toBeHidden();
+          const toggle = page.locator('.stage > .contents-toggle');
+          await expect(toggle).toBeInViewport({ ratio: 1 });
+          const bounds = (await toggle.boundingBox())!;
+          expect(bounds.y + bounds.height).toBe(724);
+          const groups = await page.locator('.map-group').evaluateAll((items) =>
+            items.map((item) => item.getBoundingClientRect().toJSON()),
+          );
+          for (const [upper, lower] of [[groups[0], groups[1]], [groups[2], groups[3]]]) {
+            expect(upper.width).toBe(lower.width);
+            expect(upper.height).toBe(lower.height);
+            expect(upper.bottom).toBeLessThanOrEqual(lower.top);
+          }
+          expect(groups[0].right).toBeLessThanOrEqual(groups[2].left);
+          expect(groups[2].right).toBeLessThanOrEqual(width);
+        }
         await page.waitForTimeout(300);
         const boxes = await page
           .locator('.world-label:visible')
@@ -157,8 +173,19 @@ for (const width of [360, 1280]) {
         await page.mouse.up();
         await expect(page.locator('.world-node')).toHaveCount(11);
         await expect.poll(async () => (await target.boundingBox())!.x).not.toBe(rect.x);
+        if (width === 360) {
+          await button(page, 'Показать содержание').tap();
+          await expect(tree(page)).toBeVisible();
+        }
+        await expect(tree(page).locator('li')).toHaveCount(11);
         await tree(page).getByRole('link', { name: 'Дельта' }).tap();
         await expect(page.getByRole('article')).toContainText('Тема внутри');
+        if (width === 360) {
+          await expect(tree(page)).toBeHidden();
+          await button(page, 'Показать содержание').tap();
+          await expect(tree(page).locator('[aria-current="page"]')).toHaveText('Дельта');
+          await button(page, 'Скрыть содержание').tap();
+        }
         await page.goBack();
         await button(page, 'Свернуть всё').tap();
         await expect(node(page, 'delta')).toHaveCount(0);

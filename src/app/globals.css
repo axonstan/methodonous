@@ -359,8 +359,10 @@ span.theme-toggle {
 
 .world[data-view='map'] {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  background: var(--bg);
 }
 
 .stage:has(.map-panel[data-open='true']) .world[data-view='map'] {
@@ -374,6 +376,8 @@ span.theme-toggle {
 .world[data-view='map'] .world-labels {
   position: relative;
   grid-row: 2;
+  grid-column: 1 / -1;
+  inline-size: 100%;
 }
 
 .world[data-view='focus'] .world-labels {
@@ -486,16 +490,20 @@ span.theme-toggle {
 
 .map-controls {
   position: relative;
-  grid-row: 3;
-  padding: 0.75rem;
+  grid-row: 1;
+  grid-column: 1;
+  padding-block-start: 0.75rem;
+  padding-inline: 0.75rem 0.25rem;
   cursor: default;
 }
 
-.map-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-  justify-content: center;
+.map-bar,
+.map-camera {
+  display: grid;
+  grid-template-rows: repeat(2, 1fr);
+  inline-size: fit-content;
+  align-content: start;
+  gap: 0.3rem;
   font-size: 0.875rem;
 }
 
@@ -509,23 +517,41 @@ span.theme-toggle {
 }
 
 .map-group button {
+  flex: 1 0 auto;
+  white-space: nowrap;
   border: none;
   padding: 0.3rem 0.55rem;
 }
 
-.map-group button:enabled:hover {
+.map-group button:enabled:hover:not([aria-pressed='true']) {
   background: var(--code-bg);
+}
+
+.map-bar button + button,
+.map-camera [role='group'] button + button {
+  position: relative;
+  margin-inline-start: 0.25rem;
+}
+
+.map-bar button + button::before,
+.map-camera [role='group'] button + button::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -0.2rem;
+  inset-block: 20%;
+  inline-size: 1px;
+  background: var(--border);
 }
 
 .map-bar label {
   padding-inline: 0.65rem;
   align-items: center;
   gap: 0.5rem;
-  inline-size: min(16rem, 100%);
 }
 
 .map-bar input {
   flex: 1;
+  inline-size: 0;
   min-inline-size: 0;
   accent-color: var(--accent);
 }
@@ -543,25 +569,14 @@ span.theme-toggle {
 .map-camera {
   position: relative;
   grid-row: 1;
+  grid-column: 2;
   padding-block-start: 0.75rem;
-  padding-inline: 0.75rem 4.5rem;
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  flex-wrap: wrap;
+  padding-inline: 0.25rem 0.75rem;
   cursor: default;
 }
 
-.map-camera button {
-  font-size: 0.875rem;
-}
-
-.map-zoom {
-  flex-direction: column;
-  position: absolute;
-  inset-block-start: 0.75rem;
-  inset-inline-end: 0.75rem;
-  gap: 0.25rem;
+.map-presets[inert] {
+  visibility: hidden;
 }
 
 .topic-list button {
@@ -715,45 +730,144 @@ span.theme-toggle {
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.3);
 }
 
+@media (min-width: 720px) and (max-width: 759px) {
+  .map-camera button,
+  .map-bar button {
+    padding-inline: 0.35rem;
+  }
+}
+
+@media (max-width: 540px) {
+  .map-controls {
+    padding-inline: 0.5rem 0.125rem;
+  }
+
+  .map-camera {
+    padding-inline: 0.125rem 0.5rem;
+  }
+
+  .map-camera button,
+  .map-bar button {
+    padding-inline: 0.35rem;
+  }
+
+  .map-bar label {
+    padding-inline: 0.4rem;
+    gap: 0.25rem;
+  }
+}
+
+@media (max-width: 439px) {
+  .map-camera button,
+  .map-bar button {
+    padding-inline: 0.25rem;
+  }
+}
+
+@media (max-width: 415px) {
+  .map-bar,
+  .map-camera {
+    font-size: 0.75rem;
+  }
+
+  .map-camera button,
+  .map-bar button {
+    padding-inline: 0.125rem;
+    min-block-size: 2rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .world[data-view='map'] {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .map-camera {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: end;
+    padding-block-start: 0.3rem;
+  }
+
+  .world[data-view='map'] .world-labels {
+    grid-row: 3;
+  }
+}
+
 @media (max-width: 719px) {
+  .app {
+    --screen-height: min(100svh, var(--visible-height, 100svh));
+    block-size: var(--screen-height);
+  }
+
+  .stage {
+    --contents-height: 2.75rem;
+    --contents-offset: max(1rem, env(safe-area-inset-bottom));
+    --contents-space: calc(var(--contents-height) + var(--contents-offset));
+    overflow: hidden;
+  }
+
+  .stage:has(.map-panel) .world[data-view='map'],
+  .stage:has(.map-panel) .article-frame {
+    inset-block-end: var(--contents-space);
+  }
+
+  .stage:has(.map-panel) .world[data-view='map'] {
+    padding-inline-start: 0;
+  }
+
   .stage:has(.map-panel[data-open='true']) .world[data-view='focus'] .world-labels {
     inset-inline-start: 0;
   }
 
-  .stage:has(.map-panel[data-open='true']) .world[data-view='map'] {
-    padding-inline-start: 0;
-    inset-block-end: 35%;
-  }
-
-  .map-bar {
-    gap: 0.3rem;
-  }
-
-  .map-bar label {
-    order: 1;
+  .stage[data-world='on'] .map-panel {
+    inset: 0;
+    inset-block-end: var(--contents-space);
     inline-size: 100%;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    pointer-events: none;
   }
 
-  .stage .map-panel[data-open='true'] {
-    inset-block-start: auto;
-    inset-inline: 0;
-    inline-size: 100%;
-    block-size: 35%;
-    border-inline-end: 0;
-    border-block-start: 1px solid var(--border);
+  #contents-tree {
     background: var(--surface);
+    overscroll-behavior: contain;
+    pointer-events: auto;
   }
 
-  .stage:has(.map-panel[data-open='true']) .article-frame {
-    inset-block-end: 35%;
+  .map-panel[data-open='false'] #contents-tree {
+    transform: translateY(100%);
+    visibility: hidden;
   }
 
-  .map-panel[data-open='true'] .contents-toggle span {
+  .stage > .contents-toggle {
+    position: fixed;
+    z-index: 3;
+    inset-block-start: calc(var(--screen-height) - var(--contents-space));
+    inset-inline: 1rem;
+    block-size: var(--contents-height);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface);
+    font-size: 1rem;
+  }
+
+  .stage > .contents-toggle span {
+    margin-inline-end: 0.5rem;
+    font-size: 1.25rem;
     transform: rotate(-90deg);
   }
 
-  .map-panel[data-open='false'] .contents-toggle span {
+  .stage > .contents-toggle[aria-expanded='false'] span {
     transform: rotate(90deg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #contents-tree {
+      transition: transform 220ms ease, visibility 220ms;
+    }
   }
 
   .article-frame[data-mode='panel'] {

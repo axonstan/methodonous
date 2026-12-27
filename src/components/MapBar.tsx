@@ -10,18 +10,6 @@ export function MapBar() {
   const all = data.topics.filter((n) => n.section).map((n) => n.slug);
   return (
     <div className="map-bar">
-      <label className="map-group">
-        {t(view.mode === '3d' ? 'layers' : 'distance')}
-        <input
-          type="range"
-          min="1"
-          max="5"
-          step="1"
-          value={view.step}
-          onChange={(event) => changeMap({ step: Number(event.target.value) }, true)}
-        />
-        <span dir="ltr">{view.step}/5</span>
-      </label>
       <div className="map-group">
         <button type="button" disabled={view.expanded.length === all.length} onClick={() => changeMap({ expanded: all })}>
           {t('expandAll')}
@@ -30,6 +18,17 @@ export function MapBar() {
           {t('collapseAll')}
         </button>
       </div>
+      <label className="map-group">
+        {t('distance')}
+        <input
+          type="range"
+          min="1"
+          max="5"
+          step="1"
+          value={view.step}
+          onChange={(event) => changeMap({ step: Number(event.target.value) }, true)}
+        />
+      </label>
     </div>
   );
 }

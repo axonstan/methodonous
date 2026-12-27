@@ -21,7 +21,7 @@ import { useWorld } from './WorldContext';
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-export default function World() {
+export default function World({ inert }: { inert: boolean }) {
   const {
     data,
     route,
@@ -35,7 +35,7 @@ export default function World() {
     query,
     last,
     overview,
-    setOverview,
+    // setOverview,
   } = useWorld();
   const { scene, update } = useScene(input);
   const locale = useLocale() as Locale;
@@ -103,6 +103,7 @@ export default function World() {
     <div
       ref={root}
       className="world"
+      inert={inert}
       data-view={view.kind}
       data-focus={focus?.slug}
       data-map={map.expanded.join(' ')}
@@ -210,6 +211,11 @@ export default function World() {
           </>
         )}
       </Canvas>
+      {view.kind === 'map' && (
+        <div className="map-controls" onPointerDown={(event) => event.stopPropagation()}>
+          <MapBar />
+        </div>
+      )}
       {/* Pointer targets and captions; keyboard and screen readers use the topic list. */}
       <div className="world-labels" aria-hidden="true">
         <canvas ref={canvas} className="map-drawing" />
@@ -263,44 +269,29 @@ export default function World() {
               </button>
             ))}
           </div>
+          {/* Пока выпилено переключение «К последнему» / «Весь граф».
           {last && (
             <button type="button" onClick={() => setOverview(!overview)}>
               {t(overview ? 'focus' : 'overviewMap')}
             </button>
           )}
-          {map.mode === '3d' && (
-            <div className="map-group">
-              {(['angle', 'top', 'side'] as const).map((preset) => (
-                <button
-                  type="button"
-                  key={preset}
-                  aria-pressed={angle === preset}
-                  onClick={() => {
-                    setAngle(preset);
-                    deep.current.yaw = preset === 'angle' ? 0.35 : 0;
-                    deep.current.pitch = { angle: 0.85, top: 0.04, side: 1.5 }[preset];
-                  }}
-                >
-                  {t(preset)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {view.kind === 'map' && (
-        <div className="map-controls" onPointerDown={(event) => event.stopPropagation()}>
-          <MapBar />
-        </div>
-      )}
-      {view.kind === 'map' && (
-        <div className="map-zoom map-group" onPointerDown={(event) => event.stopPropagation()}>
-          <button type="button" aria-label={t('zoomIn')} onClick={() => zoomBy(1.25)}>
-            +
-          </button>
-          <button type="button" aria-label={t('zoomOut')} onClick={() => zoomBy(0.8)}>
-            −
-          </button>
+          */}
+          <div className="map-group map-presets" inert={map.mode !== '3d'}>
+            {(['angle', 'top', 'side'] as const).map((preset) => (
+              <button
+                type="button"
+                key={preset}
+                aria-pressed={angle === preset}
+                onClick={() => {
+                  setAngle(preset);
+                  deep.current.yaw = preset === 'angle' ? 0.35 : 0;
+                  deep.current.pitch = { angle: 0.85, top: 0.04, side: 1.5 }[preset];
+                }}
+              >
+                {t(preset)}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {scene?.module && (

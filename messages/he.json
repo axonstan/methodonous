@@ -22,17 +22,14 @@
     "views": "תצוגת המפה",
     "overview": "מאמר המדור",
     "article": "מאמר",
-    "distance": "הורה וילדים",
+    "distance": "מרחק",
     "expandAll": "הרחבת הכול",
     "collapseAll": "כיווץ הכול",
-    "zoomIn": "התקרבות",
-    "zoomOut": "התרחקות",
     "focus": "לענף האחרון",
     "overviewMap": "כל הגרף",
     "angle": "בזווית",
     "top": "מלמעלה",
-    "side": "מהצד",
-    "layers": "בין שכבות"
+    "side": "מהצד"
   },
   "notFound": {
     "title": "הדף לא נמצא",

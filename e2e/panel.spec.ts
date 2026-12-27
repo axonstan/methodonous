@@ -6,6 +6,7 @@ const frame = (page: Page) => page.locator('.article-frame');
 async function openFromMap(page: Page, locale: string, list: string, topic: string) {
   await page.goto(`/${locale}/knowledge`);
   await worldReady(page);
+  if (page.viewportSize()!.width < 720) await page.getByRole('button', { name: 'Показать содержание' }).click();
   await page.getByRole('navigation', { name: list }).getByRole('link', { name: topic }).click();
   await expect(frame(page)).toHaveAttribute('data-mode', 'panel');
 }
