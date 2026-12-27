@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K: карта в 2D и 3D</title>
+<style>
+:root { color-scheme: light; --bg:#fff; --surface:#f7f7f7; --text:#141414; --muted:#565656; --border:#d4d4d4; --node:#111; --edge:#848484; --plane:20,20,20; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { color-scheme: dark; --bg:#0a0a0a; --surface:#141414; --text:#ededed; --muted:#a3a3a3; --border:#2e2e2e; --node:#fff; --edge:#6e6e6e; --plane:235,235,235; } }
+:root[data-theme='dark'] { color-scheme: dark; --bg:#0a0a0a; --surface:#141414; --text:#ededed; --muted:#a3a3a3; --border:#2e2e2e; --node:#fff; --edge:#6e6e6e; --plane:235,235,235; }
+* { box-sizing: border-box; }
+body { margin:0; height:100vh; overflow:hidden; background:var(--bg); color:var(--text); font:14px/1.5 'IBM Plex Sans', system-ui, sans-serif; display:grid; grid-template:auto 1fr / 260px 1fr; grid-template-areas:'bar bar' 'list map'; }
+header { grid-area:bar; display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--border); }
+header b { margin-inline-end:8px; }
+header label { display:flex; gap:8px; align-items:center; color:var(--muted); }
+header input[type=range] { width:96px; accent-color:var(--node); }
+header output { font-family:'IBM Plex Mono', ui-monospace, monospace; font-size:12px; min-width:3ch; }
+.group { display:flex; }
+.group button + button { border-inline-start:0; }
+button { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--border); padding:4px 10px; cursor:pointer; }
+button[aria-pressed='true'] { background:var(--node); color:var(--bg); border-color:var(--node); }
+button:focus-visible, input:focus-visible { outline:2px solid var(--node); outline-offset:2px; }
+[hidden] { display:none !important; }
+aside { grid-area:list; overflow:auto; border-inline-end:1px solid var(--border); padding:12px 8px; }
+aside ul { list-style:none; margin:0; padding:0; } aside ul ul { padding-inline-start:14px; }
+aside button { border:0; padding:2px 6px; background:none; text-align:start; }
+aside button.on { font-weight:700; }
+aside small { color:var(--muted); }
+main { grid-area:map; position:relative; min-height:0; }
+canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+#hint { position:absolute; inset-block-end:30px; inset-inline-start:14px; color:var(--muted); font-size:12px; max-width:62ch; pointer-events:none; }
+#status { position:absolute; inset-block-end:8px; inset-inline-start:14px; color:var(--muted); font-family:'IBM Plex Mono', ui-monospace, monospace; font-size:12px; pointer-events:none; }
+#card { position:absolute; inset-block-end:36px; inset-inline-end:14px; width:min(320px, calc(100% - 28px)); background:var(--surface); border:1px solid var(--border); padding:14px; }
+#card h2 { font-size:16px; margin:0 0 6px; } #card p { margin:6px 0; color:var(--muted); }
+@media (max-width:719px) { body { grid-template:auto 1fr 35% / 1fr; grid-template-areas:'bar' 'map' 'list'; } aside { border-inline-end:0; border-block-start:1px solid var(--border); } }
+</style>
+</head>
+<body>
+<header>
+  <b>K: 2D и 3D</b>
+  <div class="group" role="group" aria-label="Вид"><button data-mode="2d">2D</button><button data-mode="3d">3D</button></div>
+  <button id="collapse">Свернуть всё</button>
+  <button id="expand">Раскрыть всё</button>
+  <label><span id="gapLabel">Расстояние</span>
+    <input id="gap" type="range" min="1" max="5" step="1" value="3" list="ticks" aria-describedby="gapOut">
+    <output id="gapOut" for="gap">3/5</output>
+  </label>
+  <datalist id="ticks"><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5"></option></datalist>
+  <div class="group" role="group" aria-label="Охват"><button data-fit="focus">К последнему</button><button data-fit="all">Весь граф</button></div>
+  <div class="group" role="group" aria-label="Камера" data-only="3d"><button data-cam="angle">Под углом</button><button data-cam="top">Сверху</button><button data-cam="side">Сбоку</button></div>
+  <button id="theme">Тема</button>
+</header>
+<aside><nav aria-label="Темы" id="list"></nav></aside>
+<main>
+  <canvas id="c" aria-hidden="true"></canvas>
+  <div id="hint"></div>
+  <div id="status"></div>
+  <div id="card" hidden></div>
+</main>
+<script>
+// Throwaway prototype. Tree and links are those of C, with «Вероятность» as it is on the site now.
+const TREE = ['', 'Знания', [
+  ['math', 'Математика', [
+    ['derivative', 'Производная'],
+    ['statistics', 'Статистика', [
+      ['probability', 'Вероятность', [
+        ['rv', 'Случайная величина', [['pmf', 'PMF'], ['pdf', 'PDF'], ['cdf', 'CDF'], ['survival', 'Функция выживания'], ['ppf', 'PPF']]],
+        ['distributions', 'Распределения', [['uniform', 'Равномерное'], ['bernoulli', 'Бернулли'], ['binomial', 'Биномиальное'], ['normal', 'Нормальное'], ['student', 'Стьюдента'], ['poisson', 'Пуассона'], ['exponential', 'Экспоненциальное']]],
+        ['moments', 'Моменты', [['mean', 'Среднее'], ['variance', 'Дисперсия'], ['skewness', 'Асимметрия'], ['kurtosis', 'Эксцесс']]],
+        ['limits', 'Предельные теоремы', [['lln', 'Закон больших чисел'], ['clt', 'ЦПТ']]]]],
+      ['estimation', 'Оценивание', [
+        ['estimators', 'Свойства оценок'], ['moments-method', 'Метод моментов'], ['mle', 'Правдоподобие'],
+        ['fisher', 'Информация Фишера'], ['ci', 'Доверительный интервал'], ['bootstrap', 'Бутстреп']]],
+      ['testing', 'Гипотезы и A/B', [
+        ['hypotheses', 'Гипотезы и ошибки'], ['p-value', 'p-value'], ['power', 'Мощность и MDE'], ['t-test', 't-тест'],
+        ['nonparametric', 'Непараметрические'], ['multiple', 'Множественные проверки'], ['aa', 'A/A и сплитование'], ['ratio', 'Ratio-метрики']]],
+      ['relations', 'Зависимости', [
+        ['joint', 'Совместные распределения'], ['correlation', 'Корреляция'], ['causality', 'Причинность'], ['regression', 'Регрессия']]],
+      ['information', 'Теория информации', [
+        ['entropy', 'Энтропия'], ['kl', 'KL-дивергенция'], ['mutual', 'Взаимная информация']]]]]]],
+  ['ml', 'Машинное обучение', [['rag', 'RAG'], ['prompt-injection', 'Prompt injection']]],
+  ['networks', 'Сети', [['xray', 'Xray'], ['amneziawg', 'AmneziaWG']]],
+  ['history', 'История'],
+]];
+const LINKS = `rv:moments moments:lln lln:clt normal:clt binomial:normal binomial:poisson exponential:poisson student:t-test
+ pmf:cdf pdf:cdf cdf:survival cdf:ppf pmf:pdf ppf:normal uniform:ppf bernoulli:binomial mean:variance variance:skewness skewness:kurtosis
+ clt:ci estimators:lln mle:estimators fisher:mle fisher:estimators ci:bootstrap ci:student ci:hypotheses
+ hypotheses:p-value p-value:power power:ci t-test:p-value nonparametric:t-test multiple:p-value aa:multiple aa:hypotheses ratio:bootstrap ratio:power
+ joint:rv correlation:joint causality:correlation regression:correlation regression:mle
+ entropy:rv kl:entropy mutual:kl mutual:correlation kl:mle kl:fisher moments-method:moments
+ derivative:mle derivative:ml derivative:history regression:ml kl:ml prompt-injection:rag prompt-injection:networks`
+  .trim().split(/\s+/).map((s) => s.split(':'));
+
+
+
+const N = new Map();
+(function walk([id, title, kids], parent, depth) {
+  N.set(id, { id, title, parent, depth, kids: (kids || []).map((k) => k[0]) });
+  (kids || []).forEach((k) => walk(k, id, depth + 1));
+})(TREE, null, 0);
+const isGroup = (id) => N.get(id).kids.length > 0;
+const up = (id) => { const a = []; for (let p = id; p !== null; p = N.get(p).parent) a.push(p); return a; };
+const leaves = (id) => (isGroup(id) ? N.get(id).kids.flatMap(leaves) : [id]);
+const groups = [...N.keys()].filter((id) => id && isGroup(id));
+
+// ---- state lives in the address, so Back works. Everything starts folded: only the top-level parents.
+const S = { e: new Set(), card: null, last: null, all: true, mode: '2d', step: 3 };
+const toHash = () => '#' + new URLSearchParams({ e: [...S.e].join('.'), m: S.mode, s: S.step });
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (q.has('e')) S.e = new Set(q.get('e').split('.').filter((id) => id && N.has(id) && isGroup(id)));
+  if (q.get('m') === '2d' || q.get('m') === '3d') S.mode = q.get('m');
+  if (/^[1-5]$/.test(q.get('s') || '')) S.step = +q.get('s');
+}
+function go(change) {
+  Object.assign(S, { card: null }, change);
+  if (location.hash !== toHash()) history.pushState(null, '', toHash());
+  update();
+}
+addEventListener('popstate', () => { readHash(); S.card = null; update(); });
+const isOpen = (id) => id === '' || (S.e.has(id) && isGroup(id));
+const withOpen = (id) => new Set([...S.e, ...up(id).filter((x) => x && isGroup(x))]);
+const withoutOpen = (id) => new Set([...S.e].filter((x) => !up(x).includes(id)));
+const opened = (id) => ({ e: withOpen(id), last: id, all: false });
+const closed = (id) => ({ e: withoutOpen(id), last: N.get(id).parent || null, all: false });
+
+// One slider with five stops. In 3D it is the distance between layers, in 2D the distance parent - children.
+const GAP3D = [1.5, 3, 5, 7.5, 10], SPACE2D = [0.5, 0.75, 1, 1.5, 2.2];
+const gap3d = () => GAP3D[S.step - 1], space2d = () => SPACE2D[S.step - 1];
+
+/** Links between leaves, lifted to the nearest node on screen. */
+function lift(on) {
+  const out = new Map();
+  for (const [a, b] of LINKS) {
+    const x = up(a).find((n) => on.has(n)), y = up(b).find((n) => on.has(n));
+    if (x === undefined || y === undefined || x === y) continue;
+    const key = [x, y].sort().join(' ');
+    out.set(key, (out.get(key) || 0) + 1);
+  }
+  return [...out].map(([k, w]) => [...k.split(' '), w]);
+}
+const leafCount = new Map();
+for (const id of N.keys()) leafCount.set(id, leaves(id).length);
+
+let visible = new Set(), edges = [], links = [];
+function update() {
+  const vis = [];
+  (function add(id) { if (!isOpen(id)) return; for (const k of N.get(id).kids) { vis.push(k); add(k); } })('');
+  visible = new Set(vis);
+  edges = vis.filter((id) => N.get(id).parent !== '').map((id) => [N.get(id).parent, id]);
+  links = lift(visible);
+  update3d(); update2d();
+  zoom = 1; pan.x = 0; pan.y = 0;
+  renderList(); renderChrome(); renderCard();
+}
+
+// =====================================================================
+// 3D: layers. A cone tree: children of an open node sit on a ring one layer lower, centred under it.
+// =====================================================================
+const LAYOUT_GAP = 0.8;
+const nodeR = (d) => Math.pow(0.78, d - 1);   // level 1 is the biggest
+/** Only nodes of the same layer can collide, so a node keeps `ext[j]`: how far it reaches on the layer j below itself. */
+function plan(id, d) {
+  const R = id === '' ? 0 : nodeR(d), pad = isGroup(id) ? 0.6 : 0.35;
+  if (!isOpen(id)) return { id, d, R, ext: [R + pad], kids: [] };
+  const kids = N.get(id).kids.map((k) => plan(k, d + 1));
+  const widest = (k) => Math.max(...k.ext);
+  const widths = kids.map((k) => 2 * widest(k) + LAYOUT_GAP), total = widths.reduce((a, b) => a + b, 0);
+  const need = (a, b) => LAYOUT_GAP + Math.max(...a.ext.slice(0, b.ext.length).map((e, j) => e + b.ext[j]));
+  let rho = R + Math.max(...kids.map((k) => k.ext[0])) + 0.4;
+  const place = () => {
+    let at = 0;
+    kids.forEach((k, i) => {
+      const a = -Math.PI / 2 + ((at + widths[i] / 2) / total) * 2 * Math.PI;
+      k.dx = Math.cos(a) * rho; k.dy = Math.sin(a) * rho; at += widths[i];
+    });
+  };
+  const tight = () => kids.some((a, i) => kids.some((b, j) => j > i && Math.hypot(a.dx - b.dx, a.dy - b.dy) < need(a, b)));
+  place();
+  for (let guard = 0; tight() && guard < 200; guard++) { rho *= 1.04; place(); }
+  const ext = [R + pad];
+  for (let j = 0; ; j++) {
+    const reach = kids.filter((k) => k.ext.length > j).map((k) => rho + k.ext[j]);
+    if (!reach.length) break;
+    ext.push(Math.max(...reach));
+  }
+  return { id, d, R, rho, plane: rho + Math.max(...kids.map((k) => k.R)) + 0.5, ext, kids };
+}
+function assign(p, x, y, out, rings) {
+  out.set(p.id, { x, y, depth: p.d });
+  if (p.id !== '' && p.kids.length) rings.push({ id: p.id, x, y, r: p.plane, depth: p.d + 1 });
+  for (const k of p.kids) assign(k, x + k.dx, y + k.dy, out, rings);
+}
+const CAMS = { angle: { yaw: 0.35, pitch: 0.85 }, top: { yaw: 0, pitch: 0.04 }, side: { yaw: 0, pitch: 1.5 } };
+const rot = { ...CAMS.angle }, rotTo = { ...CAMS.angle };
+let zoom = 1, hover = null, hits = [];
+const pan = { x: 0, y: 0 };
+let fit = { cx: 0, cy: 0, rx: 8, ry: 8, d0: 1, d1: 3 }, fitNow = { ...fit };
+const now = new Map(), ringNow = new Map();
+let target = new Map(), rings = [];
+
+function update3d() {
+  const root = plan('', 0);
+  target = new Map(); rings = [];
+  assign(root, 0, 0, target, rings);
+  target.delete('');
+  for (const [id, t] of target) {
+    if (now.has(id)) continue;
+    const from = up(id).slice(1).map((n) => now.get(n)).find(Boolean);   // grows out of its parent
+    now.set(id, from ? { x: from.x, y: from.y, depth: from.depth, a: 0 } : { x: t.x, y: t.y, depth: t.depth, a: 0 });
+  }
+  for (const id of [...ringNow.keys()]) if (!rings.some((r) => r.id === id)) ringNow.delete(id);
+  for (const r of rings) if (!ringNow.has(r.id)) ringNow.set(r.id, 0);
+  const frameOf = (items, depths) => {
+    const lo = (i) => Math.min(...items.map((q) => q[i])), hi = (i) => Math.max(...items.map((q) => q[i]));
+    return { cx: (lo(0) + hi(1)) / 2, cy: (lo(2) + hi(3)) / 2, rx: Math.max(3, (hi(1) - lo(0)) / 2), ry: Math.max(3, (hi(3) - lo(2)) / 2), d0: Math.min(...depths), d1: Math.max(...depths) };
+  };
+  const box = (x, y, r) => [x - r, x + r, y - r, y + r];
+  const everything = frameOf([...[...target.values()].map((t) => box(t.x, t.y, 1.2)), ...rings.map((r) => box(r.x, r.y, r.r))], [...[...target.values()].map((t) => t.depth)]);
+  const ring = rings.find((r) => r.id === S.last), parent = ring && target.get(N.get(S.last).parent);
+  fit = !S.all && ring ? frameOf([box(ring.x, ring.y, ring.r + 0.6), ...(parent ? [box(parent.x, parent.y, 1.2)] : [])], [ring.depth, parent ? parent.depth : ring.depth]) : everything;
+  fit.d1 = Math.max(fit.d1, fit.d0);
+}
+
+function scene3d(w, h, k) {
+  for (const key of Object.keys(fit)) fitNow[key] += (fit[key] - fitNow[key]) * k;
+  rot.yaw += (rotTo.yaw - rot.yaw) * k; rot.pitch += (rotTo.pitch - rot.pitch) * k;
+  for (const [id, n] of now) {
+    let t = target.get(id);
+    if (!t) { // folds back into the nearest section still on screen, then fades
+      const home = up(id).slice(1).map((x) => target.get(x)).find(Boolean);
+      t = home ? { ...home, a: 0 } : { ...n, a: 0 };
+    } else t = { ...t, a: 1 };
+    n.x += (t.x - n.x) * k; n.y += (t.y - n.y) * k; n.depth += (t.depth - n.depth) * k; n.a += (t.a - n.a) * k;
+    if (!target.has(id) && n.a < 0.03) now.delete(id);
+  }
+  const gap = gap3d();
+  const span = Math.max(0, fitNow.d1 - fitNow.d0) * gap;
+  const reach = Math.max(fitNow.rx, fitNow.ry);
+  const cam = reach * 4 + span;
+  const cp = Math.cos(rot.pitch), sp = Math.sin(rot.pitch), cy = Math.cos(rot.yaw), sy = Math.sin(rot.yaw);
+  const halfW = fitNow.rx * Math.abs(cy) + fitNow.ry * Math.abs(sy);
+  const halfH = (fitNow.rx * Math.abs(sy) + fitNow.ry * Math.abs(cy)) * cp + (span / 2) * sp + 0.8;
+  const scale = Math.min((w - 90) / (2 * halfW), (h - 130) / (2 * halfH), 70) * zoom;
+  const mid = (fitNow.d0 + fitNow.d1) / 2;
+  const project = (x, y, depth) => {
+    const z = (mid - depth) * gap;
+    x -= fitNow.cx; y -= fitNow.cy;
+    const X = x * cy - y * sy, y1 = x * sy + y * cy;       // turn around the axis the layers are stacked on
+    const Y = y1 * cp - z * sp, Z = y1 * sp + z * cp;
+    const f = cam / (cam - Z);
+    return { x: w / 2 + X * f * scale, y: h / 2 + Y * f * scale, f, z: Z };
+  };
+  const at = new Map([...now].map(([id, n]) => [id, project(n.x, n.y, n.depth)]));
+  return {
+    at, ids: [...now.keys()], live: (id) => target.has(id), alpha: (id) => now.get(id).a,
+    radius: (id, p) => Math.max(3, nodeR(N.get(id).depth) * scale * p.f * 0.9),
+    font: (id) => Math.max(11, 14 - N.get(id).depth), onScreen: new Set(target.keys()),
+    status: `слоёв ${Math.round(Math.max(0, ...[...target.values()].map((t) => t.depth)))}`,
+    under(c) {   // a faint disc under every open section, with a caption that folds it
+      const captions = [];
+      for (const r of [...rings].sort((a, b) => b.depth - a.depth)) {
+        const m = now.get(r.id);
+        if (!m) continue;
+        const cur = ringNow.get(r.id) + (r.r - ringNow.get(r.id)) * k;
+        ringNow.set(r.id, cur);
+        let left = null;
+        g.beginPath();
+        for (let i = 0; i <= 72; i++) {
+          const q = project(m.x + Math.cos((i / 72) * 6.283) * cur, m.y + Math.sin((i / 72) * 6.283) * cur, m.depth + 1);
+          g[i ? 'lineTo' : 'moveTo'](q.x, q.y);
+          if (!left || q.x < left.x) left = q;
+        }
+        g.fillStyle = `rgba(${c.plane},0.045)`; g.fill();
+        g.strokeStyle = c.muted; g.globalAlpha = 0.45; g.lineWidth = 1; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+        captions.push({ id: r.id, x: left.x, y: left.y, text: N.get(r.id).title.toUpperCase() + '  ×' });
+      }
+      return captions;
+    },
+  };
+}
+
+// =====================================================================
+// 2D: a tree on the plane. Force layout, size = how much is inside, lines parent - child.
+// =====================================================================
+const sim = new Map();          // id -> body, also the ones fading out
+let alpha = 1;
+const cam2 = { cx: 0, cy: 0, rx: 6, ry: 6 };
+const radiusOf = (id) => 0.3 * (1 + 0.55 * Math.sqrt(leafCount.get(id) - 1));
+
+function update2d() {
+  const tops = N.get('').kids;
+  for (const id of visible) {
+    const body = sim.get(id);
+    if (body) { body.leaving = false; continue; }
+    const home = up(id).slice(1).map((x) => sim.get(x)).find(Boolean);
+    const a = (tops.indexOf(id) / tops.length) * 6.283;
+    const x = home ? home.x : Math.cos(a) * 3, y = home ? home.y : Math.sin(a) * 3;
+    sim.set(id, { id, x: x + (Math.random() - 0.5) * 0.6, y: y + (Math.random() - 0.5) * 0.6, vx: 0, vy: 0, a: 0, r: 0.05, leaving: false });
+  }
+  for (const [id, b] of sim) if (!visible.has(id)) b.leaving = true;
+  alpha = 1;
+}
+
+function tick2d() {
+  const live = [...sim.values()].filter((b) => !b.leaving), space = space2d();
+  for (let i = 0; i < live.length; i++) {
+    for (let j = i + 1; j < live.length; j++) {
+      const p = live[i], q = live[j];
+      const dx = p.x - q.x, dy = p.y - q.y;
+      const d2 = dx * dx + dy * dy + 0.01, d = Math.sqrt(d2), min = p.r + q.r + 0.55 * Math.sqrt(space);
+      const f = (3 / d2 + (d < min ? (min - d) * 0.9 : 0)) / d * alpha;
+      p.vx += dx * f; p.vy += dy * f; q.vx -= dx * f; q.vy -= dy * f;
+    }
+  }
+  for (const [a, b] of edges) {
+    const p = sim.get(a), q = sim.get(b);
+    if (!p || !q || p.leaving || q.leaving) continue;
+    const dx = q.x - p.x, dy = q.y - p.y, d = Math.sqrt(dx * dx + dy * dy) + 0.001;
+    const f = (d - (p.r + q.r + 1.4) * space) * 0.09 * alpha / d;
+    p.vx += dx * f; p.vy += dy * f; q.vx -= dx * f; q.vy -= dy * f;
+  }
+  for (const b of live) {
+    const top = N.get(b.id).parent === '';
+    b.vx -= b.x * (top ? 0.02 : 0.004) * alpha; b.vy -= b.y * (top ? 0.02 : 0.004) * alpha;
+  }
+  for (const [id, b] of sim) {
+    if (b.leaving) {   // folds back into the nearest section still on screen
+      const home = up(id).slice(1).map((x) => sim.get(x)).find((hm) => hm && !hm.leaving);
+      if (home) { b.x += (home.x - b.x) * 0.15; b.y += (home.y - b.y) * 0.15; }
+      b.a += (0 - b.a) * 0.15; b.r += (0.05 - b.r) * 0.15;
+      if (b.a < 0.03) sim.delete(id);
+      continue;
+    }
+    b.vx *= 0.8; b.vy *= 0.8;
+    const sp = Math.hypot(b.vx, b.vy), cap = 1.2;
+    if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
+    b.x += b.vx; b.y += b.vy;
+    b.a += (1 - b.a) * 0.12;
+    b.r += (radiusOf(id) - b.r) * 0.12;
+  }
+  alpha = Math.max(0.03, alpha * 0.993);
+}
+
+function scene2d(w, h, k) {
+  for (let i = 0; i < 2; i++) tick2d();
+  const live = [...sim.values()].filter((b) => !b.leaving);
+  let ids = live;
+  const open = S.last && !S.all && isOpen(S.last) ? S.last : null;
+  if (open) {   // the last opened section with its parts and its parent
+    const set = new Set([open, N.get(open).parent, ...N.get(open).kids]);
+    ids = live.filter((b) => set.has(b.id));
+  }
+  if (ids.length) {
+    const lo = (key) => Math.min(...ids.map((b) => b[key] - b.r)), hi = (key) => Math.max(...ids.map((b) => b[key] + b.r));
+    const want = { cx: (lo('x') + hi('x')) / 2, cy: (lo('y') + hi('y')) / 2, rx: Math.max(3, (hi('x') - lo('x')) / 2 + 0.8), ry: Math.max(3, (hi('y') - lo('y')) / 2 + 0.8) };
+    for (const key of Object.keys(want)) cam2[key] += (want[key] - cam2[key]) * k;
+  }
+  const scale = Math.min((w - 90) / (2 * cam2.rx), (h - 130) / (2 * cam2.ry), 32) * zoom;
+  const at = new Map([...sim].map(([id, b]) => [id, { x: w / 2 + (b.x - cam2.cx) * scale + pan.x, y: h / 2 + (b.y - cam2.cy) * scale + pan.y, f: 1, z: 0 }]));
+  return {
+    at, ids: [...sim.keys()], live: (id) => sim.has(id) && !sim.get(id).leaving, alpha: (id) => sim.get(id).a,
+    radius: (id) => Math.max(3, sim.get(id).r * scale * 0.9),
+    font: (id) => Math.max(11, Math.min(15, 10 + sim.get(id).r * scale * 0.9 / 5)), onScreen: visible,
+    status: '', under: () => [],
+  };
+}
+
+// =====================================================================
+// drawing shared by both views
+// =====================================================================
+const canvas = document.getElementById('c');
+const g = canvas.getContext('2d');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function frame() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio || 1;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const k = still ? 1 : 0.13;
+  const sc = S.mode === '2d' ? scene2d(w, h, k) : scene3d(w, h, k);
+  const c = { node: css('--node'), edge: css('--edge'), text: css('--text'), muted: css('--muted'), bg: css('--bg'), plane: css('--plane') };
+  const { at } = sc;
+  const focus = hover ?? S.card;
+  const chain = focus === null ? new Set() : new Set(up(focus));
+  const mine = focus === null ? [] : lift(sc.onScreen).filter(([a, b]) => a === focus || b === focus);
+  const near = new Set(focus === null ? [] : [N.get(focus).parent, ...N.get(focus).kids, ...mine.flatMap(([a, b]) => [a, b]), ...chain]);
+  const dimmed = (id) => focus !== null && id !== focus && !near.has(id);
+
+  const captions = sc.under(c);
+  // Lines parent - child; the way up to the root lights up under the pointer.
+  for (const [a, b] of edges) {
+    const p = at.get(a), q = at.get(b);
+    if (!p || !q) continue;
+    const on = chain.has(a) && chain.has(b);
+    g.globalAlpha = Math.min(sc.alpha(a), sc.alpha(b)) * (focus !== null && !on ? 0.25 : 1);
+    g.strokeStyle = on ? c.text : c.edge; g.lineWidth = on ? 2.4 : 1.2;
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+  }
+  for (const [a, b] of mine) {   // cross-references between topics, only for the node under the pointer
+    const p = at.get(a), q = at.get(b);
+    if (!p || !q) continue;
+    g.globalAlpha = 0.9; g.strokeStyle = c.text; g.lineWidth = 1.2; g.setLineDash([2, 4]);
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); g.setLineDash([]);
+  }
+
+  hits = [];
+  const labels = [];
+  for (const id of [...sc.ids].sort((a, b) => at.get(a).z - at.get(b).z)) {
+    const p = at.get(id), group = isGroup(id), live = sc.live(id), open = isOpen(id) && live;
+    const r = sc.radius(id, p);
+    g.globalAlpha = sc.alpha(id) * (dimmed(id) ? 0.3 : 1);
+    g.beginPath(); g.arc(p.x, p.y, r, 0, 7);
+    if (open) { g.fillStyle = c.bg; g.fill(); g.strokeStyle = c.node; g.lineWidth = 2.5; g.stroke(); }
+    else { g.fillStyle = c.node; g.fill(); }
+    if (group) {
+      g.beginPath(); g.arc(p.x, p.y, r + 4, 0, 7); g.strokeStyle = c.node; g.lineWidth = 1.2; g.stroke();
+      if (!open) N.get(id).kids.forEach((kid, i, all) => {   // preview of what is inside
+        const a = (i / all.length) * 6.283 + 0.6;
+        g.beginPath(); g.arc(p.x + Math.cos(a) * (r + 11), p.y + Math.sin(a) * (r + 11), isGroup(kid) ? 2.6 : 1.8, 0, 7); g.fillStyle = c.muted; g.fill();
+      });
+    }
+    if (live) {
+      hits.push({ id, x: p.x, y: p.y, r: Math.max(r + 6, 12) });
+      labels.push({ id, x: p.x, y: p.y + r + (group ? 20 : 14), title: N.get(id).title, a: g.globalAlpha,
+        rank: (id === hover ? 1000 : 0) + (open ? 20 : 0) + (group ? 10 : 0) + r * 0.5 + (near.has(id) ? 50 : 0) + p.z / 100 });
+    }
+  }
+
+  // Captions that would overlap are dropped: the counter shows how crowded the view is.
+  const taken = [];
+  let hidden = 0;
+  g.textAlign = 'center';
+  for (const l of labels.sort((a, b) => b.rank - a.rank)) {
+    g.font = `${isGroup(l.id) ? 600 : 400} ${sc.font(l.id)}px 'IBM Plex Sans', system-ui, sans-serif`;
+    const half = g.measureText(l.title).width / 2 + 3;
+    const x = Math.min(w - half, Math.max(half, l.x));
+    const box = [x - half, l.y - 12, x + half, l.y + 4];
+    if (l.id !== hover && taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) { hidden++; continue; }
+    taken.push(box);
+    g.globalAlpha = l.a;
+    g.lineWidth = 3; g.strokeStyle = c.bg; g.strokeText(l.title, x, l.y);
+    g.fillStyle = c.text; g.fillText(l.title, x, l.y);
+  }
+  g.globalAlpha = 1;
+  g.textAlign = 'start';
+  for (const cap of captions) {
+    g.font = `600 11px 'IBM Plex Mono', ui-monospace, monospace`;
+    const wd = g.measureText(cap.text).width, x = Math.max(6, cap.x - wd - 6), y = cap.y + 4;
+    g.lineWidth = 4; g.strokeStyle = c.bg; g.strokeText(cap.text, x, y);
+    g.fillStyle = c.muted; g.fillText(cap.text, x, y);
+    hits.push({ id: cap.id, x: x + wd / 2, y: y - 4, r: wd / 2 + 4, caption: true });
+  }
+  document.getElementById('status').textContent = [sc.status, `узлов ${visible.size}`, `подписей скрыто ${hidden}`].filter(Boolean).join(' · ');
+  requestAnimationFrame(frame);
+}
+
+// ---- actions
+function pick(id, caption) {
+  if (caption) return go(closed(id));
+  if (!isGroup(id)) { S.card = id; return renderCard(); }
+  go(S.e.has(id) ? closed(id) : opened(id));
+}
+function reveal(id) {
+  if (isGroup(id)) return go(S.e.has(id) ? closed(id) : opened(id));
+  go({ e: withOpen(id), last: N.get(id).parent || null, all: false });
+  S.card = id; renderCard();
+}
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+function renderList() {
+  const item = (id) => {
+    const n = N.get(id), open = S.e.has(id);
+    const li = el('li', {}, el('button', { type: 'button', textContent: n.title, className: open ? 'on' : '', onclick: () => reveal(id) }));
+    if (isGroup(id)) li.append(el('small', { textContent: ` ${leaves(id).length}` }));
+    if (open) li.append(el('ul', {}, ...n.kids.map(item)));
+    return li;
+  };
+  document.getElementById('list').replaceChildren(el('ul', {}, ...N.get('').kids.map(item)));
+}
+const HINTS = {
+  '2d': 'Дерево на плоскости: линии ведут от родителя к частям, узел крупнее, чем больше тем внутри. Клик по разделу раскрывает его, повторный клик сворачивает. Тяни, чтобы сдвинуть, колесо — масштаб.',
+  '3d': 'Слои: части раздела лежат слоем ниже, под раскрытым узлом бледный диск с подписью «НАЗВАНИЕ ×». Клик по подписи сворачивает раздел. Тяни, чтобы вращать, колесо — масштаб.',
+};
+function renderChrome() {
+  for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === S.mode);
+  for (const b of document.querySelectorAll('[data-fit]')) b.setAttribute('aria-pressed', (b.dataset.fit === 'all') === S.all);
+  for (const b of document.querySelectorAll('[data-cam]')) {
+    const cm = CAMS[b.dataset.cam];
+    b.setAttribute('aria-pressed', Math.abs(rotTo.pitch - cm.pitch) < 0.01 && Math.abs(rotTo.yaw - cm.yaw) < 0.01);
+  }
+  for (const e of document.querySelectorAll('[data-only]')) e.hidden = e.dataset.only !== S.mode;
+  document.getElementById('gap').value = S.step;
+  document.getElementById('gapOut').textContent = `${S.step}/5`;
+  document.getElementById('gapLabel').textContent = S.mode === '3d' ? 'Между слоями' : 'Родитель — дети';
+  document.getElementById('hint').textContent = HINTS[S.mode];
+}
+function renderCard() {
+  const card = document.getElementById('card');
+  card.hidden = S.card === null;
+  if (card.hidden) return;
+  const id = S.card;
+  const linked = LINKS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : []));
+  card.replaceChildren(
+    el('h2', { textContent: N.get(id).title }),
+    el('p', { textContent: up(id).slice(1, -1).reverse().map((a) => N.get(a).title).join(' / ') || 'Верхний уровень' }),
+    el('p', { textContent: 'Здесь откроется статья, как на сайте.' }),
+    ...linked.map((x) => el('button', { textContent: N.get(x).title, onclick: () => reveal(x) })),
+    el('p', {}, el('button', { textContent: 'Закрыть', onclick: () => { S.card = null; renderCard(); } })),
+  );
+}
+document.getElementById('collapse').onclick = () => go({ e: new Set(), last: null, all: true });
+document.getElementById('expand').onclick = () => go({ e: new Set(groups), last: null, all: true });
+document.getElementById('gap').oninput = (e) => {
+  S.step = +e.target.value;
+  history.replaceState(null, '', toHash());
+  alpha = Math.max(alpha, 0.7);
+  renderChrome();
+};
+for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => {
+  S.mode = b.dataset.mode;
+  history.pushState(null, '', toHash());
+  zoom = 1; pan.x = 0; pan.y = 0;
+  if (S.mode === '2d') { alpha = 1; for (let i = 0; i < 120; i++) tick2d(); alpha = 0.3; }
+  renderChrome();
+};
+for (const b of document.querySelectorAll('[data-fit]')) b.onclick = () => { S.all = b.dataset.fit === 'all'; zoom = 1; pan.x = 0; pan.y = 0; update3d(); renderChrome(); };
+for (const b of document.querySelectorAll('[data-cam]')) b.onclick = () => { Object.assign(rotTo, CAMS[b.dataset.cam]); renderChrome(); };
+document.getElementById('theme').onclick = () => { document.documentElement.dataset.theme = css('--bg') !== '#fff' ? 'light' : 'dark'; };
+
+let press = null;
+const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const hitAt = ([x, y]) => [...hits].reverse().find((hit) => Math.hypot(hit.x - x, hit.y - y) <= hit.r);
+canvas.onpointerdown = (e) => { press = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); };
+canvas.onpointermove = (e) => {
+  if (press) {
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    press = { x: e.clientX, y: e.clientY, moved: press.moved + Math.abs(dx) + Math.abs(dy) };
+    if (S.mode === '3d') {   // grab model: the near side follows the pointer
+      rotTo.yaw = rot.yaw -= dx * 0.006; rotTo.pitch = rot.pitch = Math.max(0, Math.min(1.5, rot.pitch - dy * 0.004));
+      renderChrome();
+    } else { pan.x += dx; pan.y += dy; }
+    return;
+  }
+  const hit = hitAt(local(e));
+  hover = hit && !hit.caption ? hit.id : null;
+  canvas.style.cursor = hit ? 'pointer' : 'grab';
+};
+canvas.onpointerup = (e) => {
+  const click = press && press.moved < 6;
+  press = null;
+  const hit = click && hitAt(local(e));
+  if (hit) pick(hit.id, hit.caption);
+};
+canvas.onpointerleave = () => { hover = null; };
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.4, Math.min(3, zoom * Math.exp(-e.deltaY * 0.0015))); }, { passive: false });
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (S.card !== null) { S.card = null; renderCard(); }
+  else if (S.e.size) { const deepest = [...S.e].sort((a, b) => N.get(b).depth - N.get(a).depth)[0]; go(closed(deepest)); }
+});
+
+readHash();
+update();
+for (let i = 0; i < 260; i++) tick2d();   // start settled
+for (const b of sim.values()) { b.a = 1; b.r = radiusOf(b.id); }
+for (const n of now.values()) n.a = 1;
+alpha = 0.3;
+frame();
+</script>
+</body>
+</html>
