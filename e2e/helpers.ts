@@ -20,6 +20,6 @@ export function watchScripts(page: Page, marker: string): string[] {
 }
 
 export async function worldReady(page: Page) {
-  await expect(page.locator('.world canvas')).toBeVisible();
+  await expect(page.locator('.world canvas:not(.map-drawing)')).toBeVisible();
   await expect(page.locator('.world[data-ready]')).toBeAttached();
 }

@@ -3,7 +3,8 @@ import { MAP_RADIUS } from '@/content/layout';
 import { cameraPose, FOV, LIST_WIDTH, mapAspect, NARROW, panelShift, SHEET_HEIGHT } from '@/world/camera';
 import { dragTracker } from '@/world/gesture';
 import { allHref, mapHref, parseRoute } from '@/world/route';
-import { ALL, type MapData, viewFor } from '@/world/data';
+import { buildTree } from '@/content/views';
+import { readMap, mapQuery } from '@/world/data';
 
 test('the address tells which screen is shown', () => {
   expect(parseRoute('/ru')).toEqual({ kind: 'home' });
@@ -91,46 +92,24 @@ test('a section and the view of all topics have addresses of their own', () => {
   expect(allHref('he')).toBe('/he/all-topics');
 });
 
-// math { statistics { p-value }, derivative }, ml
-const nodes = (...slugs: string[]) => ({ nodes: slugs.map((slug) => ({ slug, ghost: false, position: [0, 0, 0] as [number, number, number] })), edges: [] });
-const DATA: MapData = {
-  topics: [
-    { slug: 'derivative', title: '', state: 'article', section: false, parent: 'math' },
-    { slug: 'math', title: '', state: 'article', section: true },
-    { slug: 'ml', title: '', state: 'article', section: false },
-    { slug: 'p-value', title: '', state: 'article', section: false, parent: 'statistics' },
-    { slug: 'statistics', title: '', state: 'article', section: true, parent: 'math' },
-  ],
-  links: [],
-  levels: {
-    '': nodes('math', 'ml'),
-    math: nodes('derivative', 'statistics'),
-    statistics: { ...nodes('p-value'), nodes: [...nodes('p-value').nodes, { slug: 'derivative', ghost: true, position: [1, 0, 0] }] },
-  },
-  all: nodes('derivative', 'ml', 'p-value'),
-};
-const at = (path: string) => parseRoute(path);
+const tree = buildTree([
+  { slug: 'a' },
+  { slug: 'b', parent: 'a' },
+  { slug: 'c', parent: 'b' },
+  { slug: 'd' },
+  { slug: 'e', parent: 'd' },
+]);
+const read = (query = '', path = '/ru/knowledge') => readMap(tree, parseRoute(path), query);
 
-test('a map address shows its own view', () => {
-  expect(viewFor(DATA, at('/ru/knowledge'), 'math')).toBe('');
-  expect(viewFor(DATA, at('/ru/knowledge/math/map'))).toBe('math');
-  expect(viewFor(DATA, at('/ru/all-topics'))).toBe(ALL);
-  expect(viewFor(DATA, at('/ru/knowledge/nowhere/map'))).toBe('');
-});
-
-test('beside an article the view stays while it holds the node of the topic', () => {
-  expect(viewFor(DATA, at('/ru/knowledge/p-value'), ALL)).toBe(ALL);
-  expect(viewFor(DATA, at('/ru/knowledge/statistics'), 'math')).toBe('math');
-});
-
-test('otherwise the level of the topic is shown beside it', () => {
-  // Opened by its address, nothing was shown before.
-  expect(viewFor(DATA, at('/ru/knowledge/p-value'))).toBe('statistics');
-  // A neighbour drawn muted is not the node of the topic on its own level.
-  expect(viewFor(DATA, at('/ru/knowledge/derivative'), 'statistics')).toBe('math');
-  // A section read from inside itself lies one level up.
-  expect(viewFor(DATA, at('/ru/knowledge/statistics'), 'statistics')).toBe('math');
-  expect(viewFor(DATA, at('/ru/knowledge/math'), ALL)).toBe('');
+test('map query validates sections, completes paths and compactly encodes the whole tree', () => {
+  expect(read()).toEqual({ expanded: [], step: 3, mode: '2d' });
+  expect(read('e=&e=unknown&e=c&m=x&s=6')).toEqual(read());
+  const state = read('e=b&e=b&m=3d&s=5');
+  expect(mapQuery(tree, state)).toBe('?e=a&e=b&m=3d&s=5');
+  expect(read('', '/ru/knowledge/b/map').expanded).toEqual(['a', 'b']);
+  expect(read('', '/ru/knowledge/b').expanded).toEqual(['a']);
+  expect(read('e=*')).toEqual(read('', '/ru/all-topics'));
+  expect(mapQuery(tree, read('e=d&m=3d&s=1', '/ru/knowledge/c'))).toBe('?e=*&m=3d&s=1');
 });
 
 test('on a narrow screen there is room for a caption under the lowest node', () => {

@@ -26,11 +26,11 @@ test('the camera moves through one world without reloading the page', async ({ p
   await page.goto('/ru');
   await worldReady(page);
   await expect(page.locator('.world')).toHaveAttribute('data-view', 'home');
-  await page.locator('.world canvas').evaluate((canvas) => Object.assign(canvas, { marker: 'same' }));
+  await page.locator('.world canvas:not(.map-drawing)').evaluate((canvas) => Object.assign(canvas, { marker: 'same' }));
 
   await page.getByRole('link', { name: 'Открыть карту знаний' }).click();
   await expect(page.locator('.world')).toHaveAttribute('data-view', 'map');
-  expect(await page.locator('.world canvas').evaluate((canvas) => (canvas as unknown as { marker?: string }).marker)).toBe(
+  expect(await page.locator('.world canvas:not(.map-drawing)').evaluate((canvas) => (canvas as unknown as { marker?: string }).marker)).toBe(
     'same',
   );
 

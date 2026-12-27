@@ -1,41 +1,49 @@
 import type { Edge } from '../content/graph.ts';
-import type { PlacedView, Views } from '../content/views.ts';
+import type { Branch } from '../content/views.ts';
 import type { Route } from './route.ts';
 
-export interface MapTopic {
-  slug: string;
-  /** In the current language; the Russian one when there is no translation. */
+export interface MapTopic extends Branch {
   title: string;
   state: 'article' | 'scene' | 'untranslated';
-  /** Holds other topics: the map opens it as a level of its own. */
   section: boolean;
-  parent?: string;
 }
 
-export interface MapData extends Views {
+export interface MapData {
   topics: MapTopic[];
-  /** Links between the topics themselves, whatever section they lie in. */
   links: Edge[];
 }
 
-/** The key of the view of all topics: not a slug, so no section can take it. */
-export const ALL = '*';
+export interface MapState {
+  expanded: string[];
+  mode: '2d' | '3d';
+  step: number;
+}
 
-/** The level a topic lies on; '' is the top one. */
-export const levelOf = (data: MapData, slug: string) => data.topics.find((topic) => topic.slug === slug)?.parent ?? '';
-
-export const placedView = (data: MapData, key: string): PlacedView => (key === ALL ? data.all : data.levels[key]);
-
-/**
- * The view of the map for an address. Beside an article the view that was
- * `shown` stays while it holds the node of the topic.
- */
-export function viewFor(data: MapData, route: Route, shown?: string): string {
-  if (route.kind === 'map') {
-    if (route.all) return ALL;
-    return route.section && data.levels[route.section] ? route.section : '';
+export function readMap(tree: Branch[], route: Route, search: string): MapState {
+  const params = new URLSearchParams(search);
+  const keys = new Set(params.getAll('e'));
+  if (route.kind === 'map' && route.section) keys.add(route.section);
+  const all = keys.has('*') || (route.kind === 'map' && route.all);
+  // Walk upwards once to add every required ancestor, including the article's path.
+  for (let i = tree.length - 1; i >= 0; i--) {
+    const { slug, parent, children } = tree[i];
+    if (parent && ((children.length && keys.has(slug)) || (route.kind === 'topic' && route.slug === slug))) {
+      keys.add(parent);
+    }
   }
-  if (route.kind !== 'topic') return '';
-  const held = shown !== undefined && placedView(data, shown)?.nodes.some((node) => node.slug === route.slug && !node.ghost);
-  return held ? shown : levelOf(data, route.slug);
+  const step = params.get('s') ?? '';
+  return {
+    expanded: tree.filter((n) => n.children.length && (all || keys.has(n.slug))).map((n) => n.slug),
+    mode: params.get('m') === '3d' ? '3d' : '2d',
+    step: /^[1-5]$/.test(step) ? Number(step) : 3,
+  };
+}
+
+export function mapQuery(tree: Branch[], { expanded, mode, step }: MapState) {
+  const params = new URLSearchParams();
+  if (expanded.length && expanded.length === tree.filter((n) => n.children.length).length) params.set('e', '*');
+  else for (const slug of expanded) params.append('e', slug);
+  if (mode !== '2d') params.set('m', mode);
+  if (step !== 3) params.set('s', String(step));
+  return params.size ? '?' + params.toString() : '';
 }

@@ -30,9 +30,9 @@ test.describe('with reduced motion', () => {
     await page.goto('/ru');
     await worldReady(page);
     await page.waitForTimeout(500);
-    const first = await page.locator('.world canvas').screenshot();
+    const first = await page.locator('.world canvas:not(.map-drawing)').screenshot();
     await page.waitForTimeout(700);
-    expect((await page.locator('.world canvas').screenshot()).equals(first)).toBe(true);
+    expect((await page.locator('.world canvas:not(.map-drawing)').screenshot()).equals(first)).toBe(true);
   });
 
   test('a topic opens without a camera flight', async ({ page }) => {

@@ -2,12 +2,12 @@
 
 import { Canvas } from '@react-three/fiber';
 import Link from 'next/link';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { direction, type Locale } from '@/config/languages';
 import { useDocumentHidden, useMediaQuery, useThemeColors } from './browser';
 import { FOV, HOME_CENTER, type SceneView, type View } from './camera';
-import { levelOf, placedView } from './data';
+import { layoutGraph } from '@/content/layout';
 import { dragTracker } from './gesture';
 import { Graph } from './Graph';
 import { Hero, type Turn } from './Hero';
@@ -21,28 +21,44 @@ import { useWorld } from './WorldContext';
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export default function World() {
-  const { data, route, view: map, mode, sceneTopic, scene: input, openNode } = useWorld();
+  const {
+    data,
+    route,
+    view: map,
+    mode,
+    sceneTopic,
+    scene: input,
+    openNode,
+    openTopic,
+    query,
+    last,
+    overview,
+    setOverview,
+  } = useWorld();
   const { scene, update } = useScene(input);
   const locale = useLocale() as Locale;
+  const t = useTranslations('map');
   const colors = useThemeColors();
   const still = useMediaQuery('(prefers-reduced-motion: reduce)');
   const hidden = useDocumentHidden();
   const [ready, setReady] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const labels = useRef(new Map<string, HTMLButtonElement>());
-  const controls = useRef<Controls>({ yaw: 0, pitch: 0, zoom: 1 });
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const hover = useRef<string | undefined>(undefined);
+  const flat = useRef<Controls>({ yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 });
+  const deep = useRef<Controls>({ yaw: 0.35, pitch: 0.85, zoom: 1, x: 0, y: 0 });
+  const controls = map.mode === '2d' ? flat : deep;
+  const [angle, setAngle] = useState<string>('angle');
   const hero = useRef<Turn>({ yaw: 0, pitch: 0 });
   const drag = useRef(dragTracker());
   const dragged = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
 
-  const { nodes, edges } = useMemo(() => {
-    const topics = new Map(data.topics.map((topic) => [topic.slug, topic]));
-    const placed = placedView(data, map);
-    return { nodes: placed.nodes.map((node) => ({ ...topics.get(node.slug)!, ...node })), edges: placed.edges };
-  }, [data, map]);
-  const focus = route.kind === 'topic' ? nodes.find((node) => node.slug === route.slug && !node.ghost) : undefined;
-  const back = mapHref(locale, route.kind === 'topic' ? levelOf(data, route.slug) : undefined);
+  const layout = useMemo(() => layoutGraph(data, map), [data, map]);
+  const { nodes } = layout;
+  const focus = route.kind === 'topic' ? nodes.find((node) => node.slug === route.slug) : undefined;
+  const back = mapHref(locale) + query;
   const inside = scene?.controls;
   const view = useMemo<View | SceneView>(() => {
     if (!focus) return { kind: route.kind === 'home' ? 'home' : 'map' };
@@ -51,7 +67,6 @@ export default function World() {
   }, [focus, inside, route.kind]);
   // A full screen article covers the world: nothing is drawn under it.
   const covered = route.kind === 'topic' && mode === 'full' && !sceneTopic;
-  const onMap = view.kind !== 'home';
 
   const zoomBy = useCallback(
     (factor: number) => {
@@ -59,10 +74,10 @@ export default function World() {
         inside.zoomBy(factor);
         update({ zoom: inside.zoom });
       } else {
-        controls.current.zoom = clamp(controls.current.zoom * factor, 0.5, 2.5);
+        controls.current.zoom = clamp(controls.current.zoom * factor, 0.5, 4);
       }
     },
-    [inside, update],
+    [inside, update, controls],
   );
 
   useEffect(() => {
@@ -88,7 +103,8 @@ export default function World() {
       className="world"
       data-view={view.kind}
       data-focus={focus?.slug}
-      data-map={map}
+      data-map={map.expanded.join(' ')}
+      data-mode={map.mode}
       data-ready={ready || undefined}
       // Seen before the panels of a scene stop the press: every new press starts clean.
       onPointerDownCapture={() => {
@@ -104,7 +120,7 @@ export default function World() {
         if (pointers.current.size === 2 && !home) {
           const before = spread();
           pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-          zoomBy(spread() / before);
+          if (before > 0) zoomBy(spread() / before);
           dragged.current = true;
           return;
         }
@@ -123,8 +139,14 @@ export default function World() {
           inside.drag(step.dx, step.dy);
           return;
         }
-        controls.current.yaw += step.dx * 0.006;
-        controls.current.pitch = clamp(controls.current.pitch + step.dy * 0.004, -1.2, 1.2);
+        if (map.mode === '2d') {
+          controls.current.x -= step.dx;
+          controls.current.y -= step.dy;
+          return;
+        }
+        setAngle('');
+        controls.current.yaw -= step.dx * 0.006;
+        controls.current.pitch = clamp(controls.current.pitch - step.dy * 0.004, 0, 1.5);
       }}
       onPointerUp={(event) => {
         pointers.current.delete(event.pointerId);
@@ -159,15 +181,15 @@ export default function World() {
               graph={<MiniMap data={data} colors={colors} still={still} />}
             />
             <Graph
-              topics={data.topics}
-              nodes={nodes}
-              edges={edges}
+              layout={layout}
               still={still}
               colors={colors}
               controls={controls}
               labels={labels}
-              hidden={view.kind === 'scene'}
-              onPick={(slug) => !dragged.current && onMap && openNode(slug)}
+              canvas={canvas}
+              hover={hover}
+              aim={overview ? undefined : last}
+              article={focus?.slug}
             />
             {scene?.module && focus && (
               <SceneAnchor point={focus.position} controls={controls}>
@@ -186,27 +208,77 @@ export default function World() {
       </Canvas>
       {/* Pointer targets and captions; keyboard and screen readers use the topic list. */}
       <div className="world-labels" aria-hidden="true">
+        <canvas ref={canvas} className="map-drawing" />
         {nodes.map((node) => (
-          <button
+          <div
             key={node.slug}
-            type="button"
-            tabIndex={-1}
-            className="world-label"
-            data-slug={node.slug}
-            data-state={node.state === 'untranslated' ? node.state : node.section ? 'section' : node.state}
-            data-section={node.section || undefined}
-            data-ghost={node.ghost || undefined}
-            ref={(element) => {
-              if (element) labels.current.set(node.slug, element);
-              else labels.current.delete(node.slug);
+            onPointerEnter={(event) => {
+              if (event.pointerType !== 'touch') hover.current = node.slug;
             }}
-            onClick={() => openNode(node.slug)}
+            onPointerLeave={() => {
+              hover.current = undefined;
+            }}
           >
-            <bdi>{node.title}</bdi>
-            {node.state === 'untranslated' && <span className="tag">RU</span>}
-          </button>
+            <button
+              type="button"
+              className="world-node"
+              tabIndex={-1}
+              data-slug={node.slug}
+              onClick={() => openNode(node.slug)}
+            />
+            <button
+              type="button"
+              tabIndex={-1}
+              className="world-label"
+              data-slug={node.slug}
+              data-state={node.state === 'untranslated' ? node.state : node.section ? 'section' : node.state}
+              data-section={node.section || undefined}
+              ref={(element) => {
+                if (element) labels.current.set(node.slug, element);
+                else labels.current.delete(node.slug);
+              }}
+              onClick={() => openTopic(node.slug)}
+            >
+              <bdi>{node.title}</bdi>
+              {node.state === 'untranslated' && <span className="tag">RU</span>}
+            </button>
+          </div>
         ))}
       </div>
+      {view.kind === 'map' && (
+        <div className="map-zoom" onPointerDown={(event) => event.stopPropagation()}>
+          <button type="button" aria-label={t('zoomIn')} onClick={() => zoomBy(1.25)}>
+            +
+          </button>
+          <button type="button" aria-label={t('zoomOut')} onClick={() => zoomBy(0.8)}>
+            −
+          </button>
+        </div>
+      )}
+      {view.kind === 'map' && (
+        <div className="map-camera" onPointerDown={(event) => event.stopPropagation()}>
+          {last && (
+            <button type="button" onClick={() => setOverview(!overview)}>
+              {t(overview ? 'focus' : 'overviewMap')}
+            </button>
+          )}
+          {map.mode === '3d' &&
+            (['angle', 'top', 'side'] as const).map((preset) => (
+              <button
+                type="button"
+                key={preset}
+                aria-pressed={angle === preset}
+                onClick={() => {
+                  setAngle(preset);
+                  deep.current.yaw = preset === 'angle' ? 0.35 : 0;
+                  deep.current.pitch = { angle: 0.85, top: 0.04, side: 1.5 }[preset];
+                }}
+              >
+                {t(preset)}
+              </button>
+            ))}
+        </div>
+      )}
       {scene?.module && (
         <scene.module.Overlay
           events={scene.input.events}

@@ -41,7 +41,7 @@ test('the camera flies into the node; map data is downloaded only then and Back 
   await page.getByRole('link', { name: 'К карте' }).click();
   await page.waitForLoadState('networkidle');
   expect(data).toEqual([]);
-  await page.locator('.world canvas').evaluate((canvas) => Object.assign(canvas, { marker: 'same' }));
+  await page.locator('.world canvas:not(.map-drawing)').evaluate((canvas) => Object.assign(canvas, { marker: 'same' }));
 
   await page.getByRole('navigation', { name: 'Темы' }).getByRole('link', { name: 'История' }).click();
   await expect(page.locator('.world')).toHaveAttribute('data-view', 'scene');
@@ -52,7 +52,7 @@ test('the camera flies into the node; map data is downloaded only then and Back 
   await expect(page.locator('.world')).toHaveAttribute('data-view', 'map');
   await expect(page.locator('.scene-ui')).toHaveCount(0);
   await expect(page.locator('.scene-marker')).toHaveCount(0);
-  expect(await page.locator('.world canvas').evaluate((c) => (c as unknown as { marker?: string }).marker)).toBe('same');
+  expect(await page.locator('.world canvas:not(.map-drawing)').evaluate((c) => (c as unknown as { marker?: string }).marker)).toBe('same');
   expect(errors).toEqual([]);
 });
 
@@ -186,7 +186,7 @@ async function turnGlobe(page: Page) {
 
 test('after the globe was turned by hand the buttons still work', async ({ page }) => {
   await open(page);
-  await page.locator('.world canvas').evaluate((canvas) => Object.assign(canvas, { marker: 'same' }));
+  await page.locator('.world canvas:not(.map-drawing)').evaluate((canvas) => Object.assign(canvas, { marker: 'same' }));
 
   await turnGlobe(page);
   await page.getByRole('button', { name: 'Приблизить' }).click();
@@ -211,5 +211,5 @@ test('after the globe was turned by hand the buttons still work', async ({ page 
   await page.getByRole('link', { name: 'К карте' }).click();
   await expect(page.locator('.world')).toHaveAttribute('data-view', 'map');
   // The same canvas: the link moved the camera, it did not reload the page.
-  expect(await page.locator('.world canvas').evaluate((c) => (c as unknown as { marker?: string }).marker)).toBe('same');
+  expect(await page.locator('.world canvas:not(.map-drawing)').evaluate((c) => (c as unknown as { marker?: string }).marker)).toBe('same');
 });

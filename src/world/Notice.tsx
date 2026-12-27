@@ -7,7 +7,7 @@ import { useWorld } from './WorldContext';
 
 /** Says on the map that the chosen topic has no translation; the map stays. */
 export function Notice() {
-  const { notice, closeNotice, data } = useWorld();
+  const { notice, closeNotice, data, query } = useWorld();
   const t = useTranslations('noTranslation');
   const close = useRef<HTMLButtonElement>(null);
   const node = data.topics.find((topic) => topic.slug === notice);
@@ -29,7 +29,7 @@ export function Notice() {
       </p>
       <p>{t('text')}</p>
       <p className="actions">
-        <Link href={`/ru/knowledge/${node.slug}`} prefetch={false}>
+        <Link href={`/ru/knowledge/${node.slug}${query}`} prefetch={false}>
           {t('readRussian')}
         </Link>
         <button type="button" ref={close} onClick={closeNotice}>

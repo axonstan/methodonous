@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { TopicLink } from './TopicLink';
 import { getTranslations } from 'next-intl/server';
 import type { Locale } from '@/config/languages';
 
@@ -12,9 +12,9 @@ export async function NoTranslation({ locale, slug, title }: { locale: Locale; s
       </p>
       <p>{t('text')}</p>
       <p className="actions">
-        <Link href={`/ru/knowledge/${slug}`} prefetch={false}>
+        <TopicLink href={`/ru/knowledge/${slug}`}>
           {t('readRussian')}
-        </Link>
+        </TopicLink>
       </p>
     </article>
   );

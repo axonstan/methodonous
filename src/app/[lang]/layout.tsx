@@ -26,20 +26,18 @@ export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Prom
 
 export default async function LocaleLayout({ children, params }: LayoutProps<'/[lang]'>) {
   const locale = await pageLocale(params);
-  const { notes, edges, views } = getSite();
-  const sections = new Set(notes.map((note) => note.parent));
+  const { notes, edges, tree, bySlug } = getSite();
   const topicLocales = Object.fromEntries(notes.map((note) => [note.slug, note.locales]));
   const map: MapData = {
-    ...views,
     links: edges,
-    topics: notes.map((note) => {
+    topics: tree.map((branch) => {
+      const note = bySlug.get(branch.slug)!;
       const translated = note.locales.includes(locale);
       return {
-        slug: note.slug,
+        ...branch,
         title: (translated ? note.texts[locale]! : note.texts.ru).title,
         state: !translated ? 'untranslated' : note.scene ? 'scene' : 'article',
-        section: sections.has(note.slug),
-        parent: note.parent,
+        section: !!branch.children.length,
       };
     }),
   };
@@ -48,8 +46,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
       <body className="app">
         <Themes>
           <NextIntlClientProvider>
-            <Header locales={enabledLocales} topicLocales={topicLocales} />
             <WorldProvider data={map} locale={locale}>
+              <Header locales={enabledLocales} topicLocales={topicLocales} />
               <Stage>{children}</Stage>
             </WorldProvider>
           </NextIntlClientProvider>

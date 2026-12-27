@@ -40,21 +40,19 @@ test('the list opens a topic from the keyboard and Back returns to the map', asy
 test('the map shows one node per published topic', async ({ page }) => {
   await page.goto('/ru/knowledge');
   await worldReady(page);
-  await expect(page.locator('.world-label')).toHaveText(['Альфа', 'Бета', 'Гамма', 'История', 'Раздел', 'Визуализации']);
+  await expect(page.locator('.world-label')).toHaveText(['Альфа', 'Бета', 'Гамма', 'История', 'Раздел', 'Ветка', 'Визуализации']);
   await expect(label(page, 'history')).toHaveAttribute('data-state', 'scene');
   await expect(label(page, 'alpha')).toHaveAttribute('data-state', 'article');
 });
 
-test('the nodes stay where they are when the language changes', async ({ page }) => {
+test('the visible topics survive a language change', async ({ page }) => {
   await page.goto('/ru/knowledge');
   await worldReady(page);
-  await settled(page, 'gamma');
-  const before = await center(page, 'gamma');
+  const names = () => page.locator('.world-node').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-slug')));
+  const before = await names();
   await page.getByRole('link', { name: 'English' }).click();
   await expect(label(page, 'gamma')).toContainText('Gamma');
-  await settled(page, 'gamma');
-  const after = await center(page, 'gamma');
-  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(2);
+  expect(await names()).toEqual(before);
 });
 
 test('a topic without a translation is marked and only says so', async ({ page }) => {

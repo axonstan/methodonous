@@ -45,7 +45,7 @@ test('sections are listed as a tree, and a section and its article open from the
   await expect(list.getByRole('link', { name: 'Дельта', exact: true })).toBeVisible();
   await list.getByRole('link', { name: 'Раздел', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/ru\/knowledge\/sec\/map$/);
+  await expect(page).toHaveURL(/\/ru\/knowledge\?e=sec$/);
   await list.getByRole('link', { name: 'Статья раздела: Раздел', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('article')).toContainText('Обзор раздела');

@@ -6,11 +6,11 @@ import { pageLocale } from '@/i18n/page';
 export async function generateMetadata({ params }: PageProps<'/[lang]/all-topics'>): Promise<Metadata> {
   const locale = await pageLocale(params);
   const t = await getTranslations({ locale, namespace: 'map' });
-  return { title: t('allTopics') };
+  return { title: t('title') };
 }
 
 export default async function AllTopics({ params }: PageProps<'/[lang]/all-topics'>) {
   await pageLocale(params);
   const t = await getTranslations('map');
-  return <MapPanel title={t('allTopics')} />;
+  return <MapPanel title={t('title')} />;
 }

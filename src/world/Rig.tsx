@@ -9,6 +9,8 @@ export interface Controls {
   yaw: number;
   pitch: number;
   zoom: number;
+  x: number;
+  y: number;
 }
 
 const point = new Vector3();
@@ -59,7 +61,10 @@ export function Rig({
       if (view.kind === 'home') y = Math.round(reserve / 2);
       // Keep the picture in the middle of what the panel or the topic list leaves free.
       if (view.kind === 'focus') x = panelShift(size.width, rtl);
-      if (view.kind === 'map') ({ x, y } = sheet);
+      if (view.kind === 'map') {
+        x = sheet.x + controls.current.x;
+        y = sheet.y + controls.current.y;
+      }
     }
 
     const state = (current.current ??= {

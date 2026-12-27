@@ -1,6 +1,6 @@
 import type { Element, Root } from 'hast';
 import { type Components, toJsxRuntime } from 'hast-util-to-jsx-runtime';
-import Link from 'next/link';
+import { TopicLink } from './TopicLink';
 import { getTranslations } from 'next-intl/server';
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
 import { visit } from 'unist-util-visit';
@@ -13,9 +13,9 @@ function Anchor({ href = '', children, ...props }: React.ComponentProps<'a'>) {
   // Links between topics stay inside the site and keep the reading mode.
   if ('data-topic' in props) {
     return (
-      <Link href={href} prefetch={false} {...props}>
+      <TopicLink href={href} {...props}>
         {children}
-      </Link>
+      </TopicLink>
     );
   }
   return (

@@ -1,227 +1,162 @@
 'use client';
 
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
-import { CylinderGeometry, type Group, type Mesh, Vector3 } from 'three';
-import type { Position } from '../content/layout';
-import type { WeightedEdge } from '../content/views';
-import { FOV } from './camera';
-import type { MapTopic } from './data';
-import { CLICK_SLOP } from './gesture';
+import { useState, type RefObject } from 'react';
+import type { Layout } from '@/content/layout';
 import type { Controls } from './Rig';
 import type { useThemeColors } from './browser';
+import { createProjection } from './projection';
 
-type Colors = ReturnType<typeof useThemeColors>;
-
-/** A node of the view on screen. */
-export type DrawnNode = MapTopic & { ghost: boolean; position: Position };
-
-const RADIUS = { article: 0.45, scene: 0.65, untranslated: 0.35, section: 0.65, ghost: 0.35 } as const;
-/** The frame around a section, as a multiple of its ball. */
-const SHELL = 1.6;
-
-function Node({ node, colors, onPick }: { node: DrawnNode; colors: Colors; onPick: (slug: string) => void }) {
-  const off = node.ghost || node.state === 'untranslated';
-  const kind = node.ghost ? 'ghost' : node.section ? 'section' : node.state;
-  const color = off ? colors.nodeOff : node.state === 'scene' ? colors.nodeScene : colors.node;
-  const radius = RADIUS[kind];
-  return (
-    <>
-      <mesh
-        onClick={(event) => {
-          event.stopPropagation();
-          if (event.delta <= CLICK_SLOP) onPick(node.slug);
-        }}
-      >
-        <sphereGeometry args={[radius, 32, 16]} />
-        <meshBasicMaterial color={color} />
-      </mesh>
-      {!off && (
-        <mesh>
-          <sphereGeometry args={[radius * 1.7, 24, 12]} />
-          <meshBasicMaterial color={color} transparent opacity={0.14} depthWrite={false} />
-        </mesh>
-      )}
-      {node.section && (
-        <mesh>
-          <icosahedronGeometry args={[radius * SHELL, 0]} />
-          <meshBasicMaterial color={color} wireframe transparent opacity={0.4} depthWrite={false} />
-        </mesh>
-      )}
-      {kind === 'scene' && (
-        <mesh rotation={[1.2, 0.3, 0]}>
-          <torusGeometry args={[radius * 2.1, 0.035, 8, 64]} />
-          <meshBasicMaterial color={color} />
-        </mesh>
-      )}
-    </>
-  );
-}
-
-const projected = new Vector3();
-const goal = new Vector3();
-const along = new Vector3();
-const UP = new Vector3(0, 1, 0);
-/** A rod of unit length and radius, stretched into every line of the map. */
-const ROD = new CylinderGeometry(1, 1, 1, 6, 1, true);
-const thickness = (weight: number) => 0.022 + 0.028 * (Math.min(weight, 6) - 1);
-
-/** Where a node is drawn right now and how much of it has appeared. */
-interface Place {
-  at: Vector3;
-  size: number;
-}
-
-export function Graph({
-  topics,
-  nodes,
-  edges,
-  still,
-  colors,
-  controls,
-  labels,
-  hidden,
-  onPick,
-}: {
-  topics: MapTopic[];
-  nodes: DrawnNode[];
-  edges: WeightedEdge[];
+interface Props {
+  layout: Layout;
   still: boolean;
-  colors: Colors;
-  controls: React.RefObject<Controls>;
-  labels: React.RefObject<Map<string, HTMLButtonElement>>;
-  hidden: boolean;
-  onPick: (slug: string) => void;
-}) {
-  const group = useRef<Group>(null);
-  const places = useRef(new Map<string, Place>());
-  const bodies = useRef(new Map<string, Group>());
-  const rods = useRef(new Map<string, Mesh>());
-  const parents = useMemo(() => new Map(topics.map((topic) => [topic.slug, topic.parent])), [topics]);
+  colors: ReturnType<typeof useThemeColors>;
+  controls: RefObject<Controls>;
+  labels: RefObject<Map<string, HTMLButtonElement>>;
+  canvas: RefObject<HTMLCanvasElement | null>;
+  hover: RefObject<string | undefined>;
+  aim?: string;
+  article?: string;
+}
 
-  // Nodes of the previous view stay while they fold away.
-  const [last, setLast] = useState(nodes);
-  const [leaving, setLeaving] = useState<DrawnNode[]>([]);
-  if (last !== nodes) {
-    const kept = new Set(nodes.map((node) => node.slug));
-    const gone = new Map([...leaving, ...last].map((node) => [node.slug, node]));
-    setLast(nodes);
-    setLeaving(still ? [] : [...gone.values()].filter((node) => !kept.has(node.slug)));
-  }
-
-  useFrame(({ camera, size }, delta) => {
-    const map = group.current!;
-    map.rotation.set(controls.current.pitch, controls.current.yaw, 0);
-    map.updateMatrixWorld();
-    camera.updateMatrixWorld();
-
-    const k = still ? 1 : 1 - Math.exp(-Math.min(delta, 0.1) * 6);
-    const first = places.current.size === 0;
-    /** The nearest section around a topic that is among these. */
-    const around = <T,>(slug: string, found: (slug: string) => T | undefined) => {
-      for (let at = parents.get(slug); at !== undefined; at = parents.get(at)) {
-        const value = found(at);
-        if (value) return value;
+export function Graph({ layout, still, colors, controls, labels, canvas, hover, aim, article }: Props) {
+  const [project] = useState(createProjection);
+  useFrame(() => {
+    const el = canvas.current;
+    const context = el?.getContext('2d');
+    if (!el || !context || !el.clientWidth || !el.clientHeight) return;
+    const w = el.clientWidth,
+      h = el.clientHeight,
+      dpr = window.devicePixelRatio || 1;
+    const g = context;
+    if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
+      el.setAttribute('width', String(Math.round(w * dpr)));
+      el.setAttribute('height', String(Math.round(h * dpr)));
+    }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const { at, discs, opened, parents } = project(layout, w, h, controls.current, still, aim, article);
+    const { nodes, edges, hierarchy } = layout;
+    const focus = hover.current && at.has(hover.current) ? hover.current : article;
+    const chain = new Set<string>();
+    for (let id = focus; id; id = parents.get(id)) chain.add(id);
+    const mine = edges.filter(([a, b]) => a === focus || b === focus);
+    const near = new Set(chain);
+    for (const [a, b] of mine) {
+      near.add(a);
+      near.add(b);
+    }
+    for (const [a, b] of hierarchy) if (a === focus) near.add(b);
+    for (const disc of discs) {
+      g.beginPath();
+      disc.forEach(({ x, y }, i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+      g.fillStyle = colors.text;
+      g.globalAlpha = 0.045;
+      g.fill();
+      g.strokeStyle = colors.muted;
+      g.globalAlpha = 0.45;
+      g.lineWidth = 1;
+      g.setLineDash([4, 4]);
+      g.stroke();
+    }
+    function line(a: string, b: string, weight = 0) {
+      const p = at.get(a)!,
+        q = at.get(b)!;
+      const on = chain.has(a) && chain.has(b);
+      g.globalAlpha = weight ? 0.9 : Math.min(p.opacity, q.opacity) * (focus && !on ? 0.25 : 1);
+      g.strokeStyle = on || weight ? colors.text : colors.edge;
+      g.lineWidth = weight ? 1.2 + Math.log2(weight) * 0.45 : on ? 2.4 : 1.2;
+      g.setLineDash(weight ? [2, 4] : []);
+      g.beginPath();
+      g.moveTo(p.x, p.y);
+      g.lineTo(q.x, q.y);
+      g.stroke();
+    }
+    for (const [a, b] of hierarchy) line(a, b);
+    for (const [a, b, weight] of mine) line(a, b, weight);
+    g.setLineDash([]);
+    function circle(x: number, y: number, r: number, fill: string, width = 0) {
+      g.beginPath();
+      g.arc(x, y, r, 0, 2 * Math.PI);
+      if (fill) {
+        g.fillStyle = fill;
+        g.fill();
       }
-    };
-
-    for (const node of nodes) {
-      let place = places.current.get(node.slug);
-      if (!place) {
-        // A node grows out of its section when that one was on screen.
-        const from = around(node.slug, (slug) => places.current.get(slug));
-        place = { at: from ? from.at.clone() : new Vector3(...node.position), size: first || still ? 1 : 0 };
-        places.current.set(node.slug, place);
+      if (width) {
+        g.lineWidth = width;
+        g.stroke();
       }
-      place.at.lerp(goal.set(...node.position), k);
-      place.size += (1 - place.size) * k;
     }
-
-    let folded = true;
-    for (const node of leaving) {
-      const place = places.current.get(node.slug);
-      if (!place) continue;
-      const into = around(node.slug, (slug) => nodes.find((other) => other.slug === slug));
-      if (into) place.at.lerp(goal.set(...into.position), k);
-      place.size -= place.size * k;
-      if (place.size > 0.02) folded = false;
+    const byId = new Map(nodes.map((n) => [n.slug, n]));
+    const groups = layout.groups;
+    const taken: { x: number; y: number; w: number; h: number }[] = [];
+    const captions = [];
+    let order = 0;
+    for (const [id, { x, y, r, z, opacity }] of [...at].sort((a, b) => a[1].z - b[1].z)) {
+      const n = byId.get(id);
+      const open = opened.has(id);
+      const color = n?.state === 'untranslated' ? colors.muted : colors.node;
+      const alpha = opacity * (focus && !near.has(id) ? 0.3 : 1);
+      g.globalAlpha = alpha;
+      g.strokeStyle = color;
+      circle(x, y, r, open ? colors.bg : color, open ? 2.5 : 0);
+      if (n?.section) {
+        circle(x, y, r + 4, '', 1.2);
+        if (!open)
+          n.children.forEach((kid, i) => {
+            const a = (i / n.children.length) * 2 * Math.PI + 0.6;
+            circle(x + Math.cos(a) * (r + 11), y + Math.sin(a) * (r + 11), groups.has(kid) ? 2.6 : 1.8, colors.muted);
+          });
+      }
+      const label = labels.current.get(id);
+      if (!n || !label) continue;
+      const hit = label.previousElementSibling as HTMLButtonElement;
+      const radius = Math.max(12, r + 6);
+      hit.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+      hit.style.width = hit.style.height = 2 * radius + 'px';
+      hit.style.zIndex = String(++order);
+      taken.push({ x: x - radius, y: y - radius, w: 2 * radius, h: 2 * radius });
+      const font = layout.state.mode === '3d' ? Math.max(11, 14 - n.depth) : Math.max(11, Math.min(15, 10 + r / 5));
+      label.style.fontSize = font + 'px';
+      label.style.opacity = String(alpha);
+      captions.push({
+        label,
+        x,
+        y,
+        gap: Math.max(r + (n.section ? 12 : 7), 13),
+        rank: (open ? 20 : 0) + (n.section ? 10 : 0) + r * 0.5 + z / 100,
+      });
     }
-    if (leaving.length && folded) setLeaving([]);
-
-    for (const [slug, body] of bodies.current) {
-      const place = places.current.get(slug);
-      if (!place) continue;
-      body.position.copy(place.at);
-      body.scale.setScalar(Math.max(place.size, 0.001));
-    }
-
-    for (const [a, b, weight] of edges) {
-      const rod = rods.current.get(`${a} ${b}`);
-      const from = places.current.get(a);
-      const to = places.current.get(b);
-      if (!rod || !from || !to) continue;
-      along.subVectors(to.at, from.at);
-      const length = along.length();
-      rod.position.addVectors(from.at, to.at).multiplyScalar(0.5);
-      rod.quaternion.setFromUnitVectors(UP, along.normalize());
-      const radius = thickness(weight) * Math.min(from.size, to.size);
-      rod.scale.set(radius, length, radius);
-    }
-
-    for (const node of nodes) {
-      const label = labels.current.get(node.slug);
-      const place = places.current.get(node.slug)!;
-      if (!label) continue;
-      projected.copy(place.at).applyMatrix4(map.matrixWorld);
-      // The caption of a section starts under its frame, however large that is on this screen.
-      const pixels = size.height / (2 * Math.tan((FOV * Math.PI) / 360) * camera.position.distanceTo(projected));
-      const radius = node.ghost ? RADIUS.ghost : RADIUS.section;
-      const below = node.section ? `${Math.round(radius * SHELL * pixels)}px` : '0.9rem';
-      projected.project(camera);
-      let x = ((projected.x + 1) / 2) * size.width;
-      // The caption of a node near the edge stays on the screen as a whole.
-      const half = label.offsetWidth / 2 + 4;
-      if (x > 0 && x < size.width) x = Math.min(size.width - half, Math.max(half, x));
-      const y = ((1 - projected.y) / 2) * size.height;
-      label.style.visibility = projected.z < 1 ? '' : 'hidden';
-      label.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${below})`;
-    }
-
-    for (const slug of places.current.keys()) {
-      if (!nodes.some((node) => node.slug === slug) && !leaving.some((node) => node.slug === slug)) {
-        places.current.delete(slug);
+    g.globalAlpha = 1;
+    for (const { label, x, y, gap } of captions.sort((a, b) => b.rank - a.rank)) {
+      const width = label.offsetWidth,
+        height = label.offsetHeight;
+      const left = Math.max(0, Math.min(w - width, x - width / 2));
+      const slot =
+        x >= 0 &&
+        x <= w &&
+        y >= 0 &&
+        y <= h &&
+        [
+          [left, y + gap],
+          [left, y - gap - height],
+          [x + gap, y - height / 2],
+          [x - gap - width, y - height / 2],
+        ].find(
+          ([a, b]) =>
+            a >= 0 &&
+            b >= 0 &&
+            a + width <= w &&
+            b + height <= h &&
+            !taken.some((o) => a < o.x + o.w && a + width > o.x && b < o.y + o.h && b + height > o.y),
+        );
+      label.style.visibility = slot ? 'visible' : 'hidden';
+      if (slot) {
+        taken.push({ x: slot[0], y: slot[1], w: width, h: height });
+        label.style.transform = `translate(${slot[0]}px,${slot[1]}px)`;
       }
     }
   });
-
-  const ghosts = new Set(nodes.filter((node) => node.ghost).map((node) => node.slug));
-
-  return (
-    <group ref={group} visible={!hidden}>
-      {edges.map(([a, b]) => (
-        <mesh
-          key={`${a} ${b}`}
-          geometry={ROD}
-          scale={0}
-          ref={(mesh) => {
-            if (mesh) rods.current.set(`${a} ${b}`, mesh);
-            else rods.current.delete(`${a} ${b}`);
-          }}
-        >
-          <meshBasicMaterial color={ghosts.has(a) || ghosts.has(b) ? colors.nodeOff : colors.edge} />
-        </mesh>
-      ))}
-      {[...nodes, ...leaving].map((node) => (
-        <group
-          key={node.slug}
-          ref={(body) => {
-            if (body) bodies.current.set(node.slug, body);
-            else bodies.current.delete(node.slug);
-          }}
-        >
-          <Node node={node} colors={colors} onPick={onPick} />
-        </group>
-      ))}
-    </group>
-  );
+  return null;
 }

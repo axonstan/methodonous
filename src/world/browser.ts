@@ -33,7 +33,7 @@ function watchVisibility(changed: () => void) {
 /** True while the tab is in the background. */
 export const useDocumentHidden = () => useSyncExternalStore(watchVisibility, () => document.hidden, () => false);
 
-const COLORS = ['--bg', '--text', '--node', '--node-scene', '--node-off', '--edge', '--accent', '--sea', '--land', '--coast', '--frontier'] as const;
+const COLORS = ['--bg', '--text', '--node', '--node-scene', '--node-off', '--edge', '--accent', '--sea', '--land', '--coast', '--frontier', '--muted'] as const;
 
 function watchTheme(changed: () => void) {
   const observer = new MutationObserver(changed);
@@ -50,7 +50,7 @@ const readColors = () => {
 export function useThemeColors() {
   const value = useSyncExternalStore(watchTheme, readColors, () => '');
   return useMemo(() => {
-    const [bg, text, node, nodeScene, nodeOff, edge, accent, sea, land, coast, frontier] = value.split('|');
-    return { bg, text, node, nodeScene, nodeOff, edge, accent, sea, land, coast, frontier };
+    const [bg, text, node, nodeScene, nodeOff, edge, accent, sea, land, coast, frontier, muted] = value.split('|');
+    return { bg, text, node, nodeScene, nodeOff, edge, accent, sea, land, coast, frontier, muted };
   }, [value]);
 }

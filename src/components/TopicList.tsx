@@ -8,7 +8,7 @@ import { useWorld } from '@/world/WorldContext';
 
 /** The whole tree of topics as links: the keyboard way into the map, and the map itself without 3D. */
 export function TopicList() {
-  const { data, route, openTopic } = useWorld();
+  const { data, route, openTopic, query, view, openNode, enabled } = useWorld();
   const locale = useLocale();
   const t = useTranslations('map');
   const byslug = new Map(data.topics.map((topic) => [topic.slug, topic]));
@@ -17,7 +17,7 @@ export function TopicList() {
   const open = route.kind === 'map' ? route.section : undefined;
 
   const article = (topic: MapTopic) => ({
-    href: `/${locale}/knowledge/${topic.slug}`,
+    href: `/${locale}/knowledge/${topic.slug}${query}`,
     prefetch: false,
     onClick: (event: React.MouseEvent) => {
       if (topic.state !== 'untranslated') return;
@@ -31,22 +31,33 @@ export function TopicList() {
       .filter((topic) => topic.parent === parent)
       .map((topic) => (
         <li key={topic.slug}>
-          {topic.section ? (
-            <Link href={mapHref(locale, topic.slug)} prefetch={false} aria-current={open === topic.slug ? 'page' : undefined}>
-              <bdi>{topic.title}</bdi>
-            </Link>
-          ) : (
-            <Link {...article(topic)}>
-              <bdi>{topic.title}</bdi>
-            </Link>
-          )}
-          {topic.state === 'untranslated' && <span className="tag">RU</span>}
-          {topic.section && (
-            <Link {...article(topic)} className="overview" aria-label={`${t('overview')}: ${topic.title}`}>
-              {t('article')}
-            </Link>
-          )}
-          {linked(topic.slug).length > 0 && (
+          <div className="topic-row">
+            {topic.section && enabled ? (
+              <button type="button" aria-expanded={view.expanded.includes(topic.slug)} onClick={() => openNode(topic.slug)}>
+                <bdi>{topic.title}</bdi>
+              </button>
+            ) : topic.section ? (
+              <Link
+                href={mapHref(locale, topic.slug)}
+                prefetch={false}
+                aria-current={open === topic.slug ? 'page' : undefined}
+              >
+                <bdi>{topic.title}</bdi>
+              </Link>
+            ) : (
+              <Link {...article(topic)}>
+                <bdi>{topic.title}</bdi>
+              </Link>
+            )}
+            {enabled && topic.section && <small>{topic.leaves}</small>}
+            {topic.state === 'untranslated' && <span className="tag">RU</span>}
+            {topic.section && (
+              <Link {...article(topic)} className="overview" aria-label={`${t('overview')}: ${topic.title}`}>
+                {t('article')}
+              </Link>
+            )}
+          </div>
+          {!enabled && linked(topic.slug).length > 0 && (
             <p className="topic-links">
               {t('linked')}{' '}
               {linked(topic.slug).map((other, index) => (
@@ -57,7 +68,9 @@ export function TopicList() {
               ))}
             </p>
           )}
-          {topic.section && <ul className="topic-list">{items(topic.slug)}</ul>}
+          {topic.section && (!enabled || view.expanded.includes(topic.slug)) && (
+            <ul className="topic-list">{items(topic.slug)}</ul>
+          )}
         </li>
       ));
 

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { LOCALE_NAMES, type Locale } from '@/config/languages';
+import { useWorld } from '@/world/WorldContext';
 import { parseRoute } from '@/world/route';
 
 export function LanguageSwitcher({
@@ -13,6 +14,7 @@ export function LanguageSwitcher({
   locales: Locale[];
   topicLocales: Record<string, Locale[]>;
 }) {
+  const { query } = useWorld();
   const current = useLocale();
   const pathname = usePathname();
   const t = useTranslations('header');
@@ -35,7 +37,7 @@ export function LanguageSwitcher({
             </span>
           ) : (
             <Link
-              href={`/${locale}${rest && `/${rest}`}`}
+              href={`/${locale}${rest && `/${rest}`}${query}`}
               lang={locale}
               hrefLang={locale}
               aria-current={locale === current ? 'true' : undefined}

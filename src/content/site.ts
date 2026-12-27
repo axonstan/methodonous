@@ -2,13 +2,13 @@
 import { resolve } from 'node:path';
 import { buildGraph, type Edge } from './graph';
 import { loadNotes, type Note } from './load';
-import { buildViews, type Views } from './views';
+import { buildTree, type Branch } from './views';
 
 export interface Site {
   notes: Note[];
   bySlug: Map<string, Note>;
   edges: Edge[];
-  views: Views;
+  tree: Branch[];
 }
 
 export const contentDir = () => resolve(/* turbopackIgnore: true */ process.env.CONTENT_DIR ?? 'content/notes');
@@ -25,7 +25,7 @@ export function getSite(): Site {
     notes,
     bySlug: new Map(notes.map((note) => [note.slug, note])),
     edges,
-    views: buildViews(notes, edges),
+    tree: buildTree(notes),
   };
   return cached;
 }

@@ -1,60 +1,43 @@
 'use client';
 
-import Link from 'next/link';
-import { useLocale, useTranslations } from 'next-intl';
-import type { MapTopic } from '@/world/data';
-import { allHref, mapHref } from '@/world/route';
+import { useTranslations } from 'next-intl';
 import { useWorld } from '@/world/WorldContext';
 
-/** Which view of the map is open, and the way up from the open section. */
 export function MapBar() {
-  const { data, route, openTopic } = useWorld();
-  const locale = useLocale();
+  const { data, enabled, view, changeMap } = useWorld();
   const t = useTranslations('map');
-  const all = route.kind === 'map' && route.all;
-  const byslug = new Map(data.topics.map((topic) => [topic.slug, topic]));
-
-  const path: MapTopic[] = [];
-  let at = route.kind === 'map' && route.section ? byslug.get(route.section) : undefined;
-  for (; at; at = at.parent ? byslug.get(at.parent) : undefined) path.unshift(at);
-  const section = path.at(-1);
-
+  if (!enabled) return null;
+  const all = data.topics.filter((n) => n.section).map((n) => n.slug);
   return (
-    <div className="map-bar">
-      <nav aria-label={t('views')} className="map-views">
-        <Link href={mapHref(locale)} aria-current={all ? undefined : 'true'}>
-          {t('bySections')}
-        </Link>
-        <Link href={allHref(locale)} aria-current={all ? 'page' : undefined}>
-          {t('allTopics')}
-        </Link>
-      </nav>
-      {!all && (
-        <nav aria-label={t('path')} className="map-path">
-          <Link href={mapHref(locale)} aria-current={section ? undefined : 'page'}>
-            {t('top')}
-          </Link>
-          {path.map((topic) => (
-            <Link key={topic.slug} href={mapHref(locale, topic.slug)} prefetch={false} aria-current={topic === section ? 'page' : undefined}>
-              <bdi>{topic.title}</bdi>
-            </Link>
-          ))}
-          {section && (
-            <Link
-              className="overview"
-              href={`/${locale}/knowledge/${section.slug}`}
-              prefetch={false}
-              onClick={(event) => {
-                if (section.state !== 'untranslated') return;
-                event.preventDefault();
-                openTopic(section.slug);
-              }}
-            >
-              {t('overview')}
-            </Link>
-          )}
-        </nav>
-      )}
+    <div className="map-bar" role="group" aria-label={t('views')}>
+      {(['2d', '3d'] as const).map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          aria-pressed={view.mode === mode}
+          onClick={() => view.mode !== mode && changeMap({ mode })}
+        >
+          {mode.toUpperCase()}
+        </button>
+      ))}
+      <label>
+        {t(view.mode === '3d' ? 'layers' : 'distance')}
+        <input
+          type="range"
+          min="1"
+          max="5"
+          step="1"
+          value={view.step}
+          onChange={(event) => changeMap({ step: Number(event.target.value) }, true)}
+        />
+        <span dir="ltr">{view.step}/5</span>
+      </label>
+      <button type="button" disabled={view.expanded.length === all.length} onClick={() => changeMap({ expanded: all })}>
+        {t('expandAll')}
+      </button>
+      <button type="button" disabled={!view.expanded.length} onClick={() => changeMap({ expanded: [] })}>
+        {t('collapseAll')}
+      </button>
     </div>
   );
 }
