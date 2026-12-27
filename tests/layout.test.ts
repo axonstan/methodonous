@@ -5,6 +5,7 @@ import { buildGraph } from '@/content/graph';
 import { loadNotes } from '@/content/load';
 import { buildTree } from '@/content/views';
 import type { MapData, MapState } from '@/world/data';
+import { createProjection } from '@/world/projection';
 
 const notes = loadNotes(fileURLToPath(new URL('../content/notes', import.meta.url)));
 const data: MapData = {
@@ -13,6 +14,26 @@ const data: MapData = {
 };
 const expanded = data.topics.filter((n) => n.section).map((n) => n.slug);
 const state: MapState = { expanded, mode: '2d', step: 3 };
+
+test('opening a second branch continues the first animation and reduced motion finishes immediately', () => {
+  const project = createProjection();
+  const controls = { yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 };
+  const roots = data.topics.filter((n) => n.section && !n.parent);
+  const first = roots[0];
+  const second = roots[1] ?? data.topics.find((n) => n.parent === first.slug && n.section)!;
+  const frame = (expanded: string[], still: boolean) =>
+    project(layoutGraph(data, { ...state, expanded }), 960, 720, controls, still).at;
+  frame([], true);
+  const start = frame([first.slug], false).get(first.children[0])!;
+  const next = frame([first.slug, second.slug], false);
+  const child = next.get(second.children[0])!;
+  expect(start.opacity).toBeGreaterThan(0);
+  expect(next.get(first.children[0])!.opacity).toBeGreaterThan(start.opacity);
+  expect(child.opacity).toBeLessThan(1);
+  const end = frame([first.slug, second.slug], true).get(second.children[0])!;
+  expect(end.opacity).toBe(1);
+  expect(end.r).toBeGreaterThan(child.r);
+});
 
 test('both layouts keep the published tree and links across languages and opening orders', () => {
   const flat = layoutGraph(data, state);

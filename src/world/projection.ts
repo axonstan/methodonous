@@ -35,11 +35,12 @@ export function createProjection() {
     still: boolean,
     aim?: string,
     article?: string,
+    dt = 1 / 60,
   ) => {
     const { nodes, state, hierarchy, rings, positions, gap } = layout;
     const deep = state.mode === '3d';
     const switched = current?.state.mode !== state.mode;
-    const k = still ? 1 : 0.13;
+    const k = still ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 9);
     if (current !== layout || lastAim !== aim) {
       if (switched || lastAim !== aim || current?.state.expanded.join(' ') !== state.expanded.join(' ')) {
         controls.zoom = 1;
@@ -51,12 +52,11 @@ export function createProjection() {
       }
       if (current !== layout && !deep) {
         sim = simulation(nodes, hierarchy, state.step, sim?.bodies);
-        if (switched && current) sim.advance(120);
+        sim.advance(510);
       }
       current = layout;
       lastAim = aim;
     }
-    if (!deep) sim!.advance(still ? 510 : 2);
     const live = new Set(nodes.map((n) => n.slug));
     const opened = new Set(state.expanded);
     for (const node of nodes) {
@@ -71,13 +71,15 @@ export function createProjection() {
         r: deep ? node.radius * 2.2 : body!.r,
         opacity: 1,
       };
-      const from = now.get(slug) ?? now.get(parent ?? '') ?? target;
+      const previous = now.get(slug);
+      const origin = now.get(parent ?? '') ?? target;
+      const from = previous ?? { ...origin, r: 0, opacity: 0 };
       now.set(slug, {
-        x: mix(from.x, target.x, deep ? k : 1),
-        y: mix(from.y, target.y, deep ? k : 1),
+        x: mix(from.x, target.x, k),
+        y: mix(from.y, target.y, k),
         depth: mix(from.depth, depth, k),
-        r: target.r,
-        opacity: mix(now.get(slug)?.opacity ?? 0, 1, k),
+        r: mix(from.r, target.r, k),
+        opacity: mix(from.opacity, 1, k),
       });
     }
     for (const [id, p] of now)
@@ -139,7 +141,7 @@ export function createProjection() {
     const at = new Map(
       [...now].map(([id, p]) => {
         const q = project(p.x, p.y, p.depth);
-        return [id, { ...q, r: Math.max(3, p.r * scale * q.f * 0.9), opacity: p.opacity }] as const;
+        return [id, { ...q, r: Math.max(3 * p.opacity, p.r * scale * q.f * 0.9), opacity: p.opacity }] as const;
       }),
     );
     for (const id of radii.keys()) if (!opened.has(id)) radii.delete(id);

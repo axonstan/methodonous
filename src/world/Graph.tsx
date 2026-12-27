@@ -21,7 +21,7 @@ interface Props {
 
 export function Graph({ layout, still, colors, controls, labels, canvas, hover, aim, article }: Props) {
   const [project] = useState(createProjection);
-  useFrame(() => {
+  useFrame((_, dt) => {
     const el = canvas.current;
     const context = el?.getContext('2d');
     if (!el || !context || !el.clientWidth || !el.clientHeight) return;
@@ -35,7 +35,7 @@ export function Graph({ layout, still, colors, controls, labels, canvas, hover, 
     }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    const { at, discs, opened, parents } = project(layout, w, h, controls.current, still, aim, article);
+    const { at, discs, opened, parents } = project(layout, w, h, controls.current, still, aim, article, dt);
     const { nodes, edges, hierarchy } = layout;
     const focus = hover.current && at.has(hover.current) ? hover.current : article;
     const chain = new Set<string>();
@@ -64,7 +64,7 @@ export function Graph({ layout, still, colors, controls, labels, canvas, hover, 
       const p = at.get(a)!,
         q = at.get(b)!;
       const on = chain.has(a) && chain.has(b);
-      g.globalAlpha = weight ? 0.9 : Math.min(p.opacity, q.opacity) * (focus && !on ? 0.25 : 1);
+      g.globalAlpha = Math.min(p.opacity, q.opacity) * (weight ? 0.9 : focus && !on ? 0.25 : 1);
       g.strokeStyle = on || weight ? colors.text : colors.edge;
       g.lineWidth = weight ? 1.2 + Math.log2(weight) * 0.45 : on ? 2.4 : 1.2;
       g.setLineDash(weight ? [2, 4] : []);
@@ -119,7 +119,7 @@ export function Graph({ layout, still, colors, controls, labels, canvas, hover, 
       taken.push({ x: x - radius, y: y - radius, w: 2 * radius, h: 2 * radius });
       const font = layout.state.mode === '3d' ? Math.max(11, 14 - n.depth) : Math.max(11, Math.min(15, 10 + r / 5));
       label.style.fontSize = font + 'px';
-      label.style.opacity = String(alpha);
+      label.style.opacity = String(alpha * Math.max(0, 2 * opacity - 1));
       captions.push({
         label,
         x,
