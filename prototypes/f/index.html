@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип F: раздел «Гипотезы и A/B»</title>
+<link rel="stylesheet" href="../stats-kit.css">
+</head>
+<body>
+<div class="draft">Прототип F — черновик на согласование. Тексты и визуализации раздела «Гипотезы и A/B» предложены, на сайт не добавлены. Формулы тут простым текстом, на сайте будет KaTeX.</div>
+<div class="layout"><nav class="tree" id="tree" aria-label="Темы"></nav><main id="main"></main></div>
+<script src="../stats-kit.js"></script>
+<script>
+/** Ошибки I и II рода: две плотности и порог. */
+function vizErrors() {
+  let c = 1.64, delta = 2.5;
+  const box = plotBox('plot', W, H, 'Распределения статистики при H0 и H1'), svg = box.firstElementChild, read = readout();
+  function draw() {
+    const sc = scale(-4, 8, 0, 0.46), f0 = (x) => normPdf(x), f1 = (x) => normPdf(x, delta);
+    svg.innerHTML = xAxis(sc, steps(-4, 8, 2)) + `<path class="area3" d="${areaPath(Math.min(c, 8), 8, f0, sc)}"/><path class="area1" d="${areaPath(-4, Math.max(c, -4), f1, sc)}"/>` +
+      `<path class="curve" d="${linePath(grid(-4, 8, 300), f0, sc)}"/><path class="curve dash" d="${linePath(grid(-4, 8, 300), f1, sc)}"/>` +
+      `<line class="line" x1="${sc.px(c)}" x2="${sc.px(c)}" y1="${M.t}" y2="${H - M.b}"/><text class="note" x="${sc.px(c) + 5}" y="${H - M.b - 6}">порог</text>` +
+      `<text class="note" x="${sc.px(-0.9)}" y="${sc.py(0.34)}" text-anchor="end">H₀: эффекта нет</text><text class="note" x="${sc.px(delta + 1)}" y="${sc.py(0.34)}">H₁: эффект есть</text>`;
+    const alpha = 1 - normCdf(c), beta = normCdf(c - delta);
+    setRead(read, [['α: ложная тревога (тёмная область)', pct(alpha, 2)], ['β: пропуск эффекта (светлая область)', pct(beta, 2)], ['Мощность 1 − β', pct(1 - beta, 2)]]);
+  }
+  draw();
+  return figure('Решающее правило: отвергаем H₀, если статистика правее порога', box,
+    el('div', { class: 'ctls' }, range('Порог', -1, 6, 0.05, c, (v) => { c = v; draw(); }, (v) => fmt(v)), range('Размер эффекта', 0, 6, 0.1, delta, (v) => { delta = v; draw(); }, (v) => fmt(v, 1))), read,
+    el('p', { class: 'hint' }, 'Сплошная кривая — статистика при H₀, пунктир — при H₁. Размер эффекта измерен в единицах погрешности.'));
+}
+
+/** p-value: симуляция A/A-запусков. */
+function vizPValue() {
+  const RUNS = 2000, N = 300, P0 = 0.1;
+  let zs = [], zobs = 2;
+  const main = plotBox('plot', W, H, 'Статистика при H0'), small = plotBox('plot small', 230, 170, 'p-value при H0'), svg = main.firstElementChild, sm = small.firstElementChild, read = readout();
+  const runZ = () => { let a = 0, b = 0; for (let i = 0; i < N; i++) { a += Math.random() < P0; b += Math.random() < P0; } const pp = (a + b) / (2 * N), se = Math.sqrt(pp * (1 - pp) * 2 / N); return se ? (a / N - b / N) / se : 0; };
+  const resample = () => { zs = Array.from({ length: RUNS }, runZ); };
+  function draw() {
+    const h = histogram(zs, -4, 4, 40), sc = scale(-4, 4, 0, Math.max(...h.dens, 0.4) * 1.15), w = sc.px(-4 + h.w) - sc.px(-4) - 1;
+    const out = h.centers.map((x) => Math.abs(x) >= Math.abs(zobs)), pick = (flag) => [h.centers.filter((_, i) => out[i] === flag), h.dens.filter((_, i) => out[i] === flag)];
+    const [xo, yo] = pick(true), [xi, yi] = pick(false);
+    svg.innerHTML = xAxis(sc, steps(-4, 4, 1), (v) => fmt(v, 0)) + barsSvg(sc, xi, yi, w, 'hist pale') + barsSvg(sc, xo, yo, w, 'hist') + `<path class="curve" d="${linePath(grid(-4, 4, 200), (x) => normPdf(x), sc)}"/>` +
+      [-zobs, zobs].map((x) => `<line class="line dash" x1="${sc.px(x)}" x2="${sc.px(x)}" y1="${M.t}" y2="${H - M.b}"/>`).join('') + `<text class="lab" x="${W - M.r}" y="${H - 2}" text-anchor="end">z: разница долей в единицах погрешности</text>`;
+    const ps = zs.map((z) => 2 * (1 - normCdf(Math.abs(z)))), ph = histogram(ps, 0, 1, 10), s2 = scale(0, 1, 0, 1.6, 230, 170, { l: 26, r: 8, t: 8, b: 24 });
+    sm.innerHTML = `<line class="axis" x1="26" x2="222" y1="146" y2="146"/>` + [0, 0.5, 1].map((v) => `<text class="lab" x="${s2.px(v)}" y="162" text-anchor="${v === 1 ? 'end' : 'middle'}">${fmt(v, 1)}</text>`).join('') +
+      barsSvg(s2, ph.centers, ph.dens, s2.px(0.1) - s2.px(0) - 1, 'hist') + `<line class="line dash" x1="26" x2="222" y1="${s2.py(1)}" y2="${s2.py(1)}"/>`;
+    const sim = zs.filter((z) => Math.abs(z) >= Math.abs(zobs)).length / RUNS;
+    setRead(read, [['Наблюдённое |z|', fmt(Math.abs(zobs), 2)], ['p по симуляции', pct(sim, 2)], ['p по формуле', pct(2 * (1 - normCdf(Math.abs(zobs))), 2)], ['Запусков с p < 0,05', pct(ps.filter((p) => p < 0.05).length / RUNS, 1)]]);
+  }
+  resample(); draw();
+  return figure('2000 A/A-запусков: 300 пользователей в группе, конверсия 10%', el('div', { class: 'flex' }, main, small),
+    el('div', { class: 'ctls' }, range('Наблюдённое z', 0, 4, 0.05, zobs, (v) => { zobs = v; draw(); }, (v) => fmt(v, 2))),
+    el('div', { class: 'row' }, button('Новые 2000 запусков', () => { resample(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Тёмные столбцы — запуски не менее экстремальные, чем наблюдённое. Справа: p-value тех же запусков, при верной H₀ он равномерный.'));
+}
+
+/** Мощность и MDE. */
+function vizPower() {
+  let p0 = 0.1, n = 3000, target = 0.1, alpha = 0.05, pw = 0.8;
+  const box = plotBox('plot', W, H, 'MDE в зависимости от размера группы'), svg = box.firstElementChild, read = readout();
+  const K = () => normInv(1 - alpha / 2) + normInv(pw);
+  const mdeRel = (m) => (K() * Math.sqrt((2 * (1 - p0)) / (p0 * m)));
+  const needN = (e) => (2 * (1 - p0) / p0) * (K() / e) ** 2;
+  function draw() {
+    const sc = scale(0, 20000, 0, 1), cur = Math.min(1, mdeRel(n)), req = needN(target);
+    svg.innerHTML = xAxis(sc, steps(0, 20000, 5000), (v) => v.toLocaleString('ru-RU')) + yAxis(sc, [0, 0.25, 0.5, 0.75, 1], (v) => pct(v, 0)) +
+      `<path class="curve" d="${linePath(grid(200, 20000, 200), (x) => Math.min(1, mdeRel(x)), sc)}"/>` +
+      `<line class="line dash" x1="${M.l}" x2="${W - M.r}" y1="${sc.py(Math.min(1, target))}" y2="${sc.py(Math.min(1, target))}"/><text class="lab" x="${W - M.r}" y="${sc.py(Math.min(1, target)) - 5}" text-anchor="end">нужный эффект ${pct(target, 0)}</text>` +
+      `<circle class="dotp" cx="${sc.px(n)}" cy="${sc.py(cur)}" r="5"/><line class="line dash" x1="${sc.px(n)}" x2="${sc.px(n)}" y1="${sc.py(cur)}" y2="${H - M.b}"/>` +
+      (req <= 20000 ? `<circle cx="${sc.px(req)}" cy="${sc.py(Math.min(1, target))}" r="5" fill="none" stroke="var(--text)" stroke-width="2"/>` : '') +
+      `<text class="lab" x="${W - M.r}" y="${H - 2}" text-anchor="end">пользователей в каждой группе</text>`;
+    setRead(read, [['MDE при выбранном n', `${pct(mdeRel(n), 1)} (${fmt(100 * p0 * mdeRel(n), 2)} п.п.)`], ['Нужно в группе для эффекта ' + pct(target, 0), Math.ceil(req).toLocaleString('ru-RU')], ['Множитель (z₁₋α/₂ + z_мощн)', fmt(K(), 2)]]);
+  }
+  draw();
+  return figure('Размер группы и минимально заметный эффект', el('div', { class: 'row' }, 'Уровень значимости', seg([[0.05, '5%'], [0.01, '1%']], alpha, (k) => { alpha = k; draw(); }), 'Мощность', seg([[0.8, '80%'], [0.9, '90%']], pw, (k) => { pw = k; draw(); })), box,
+    el('div', { class: 'ctls' }, range('Базовая конверсия', 0.01, 0.5, 0.01, p0, (v) => { p0 = v; draw(); }, (v) => pct(v, 0)), range('Пользователей в группе', 200, 20000, 100, n, (v) => { n = v; draw(); }, (v) => v.toLocaleString('ru-RU')),
+      range('Хочу заметить рост на', 0.01, 0.5, 0.01, target, (v) => { target = v; draw(); }, (v) => pct(v, 0))), read,
+    el('p', { class: 'hint' }, 'Кривая — относительный MDE (в долях от базовой конверсии). Точка — выбранный n, кружок — где кривая встречает нужный эффект.'));
+}
+
+/** t-тест: две группы. */
+function vizTTest() {
+  let diff = 0.8, n = 12, a = [], b = [], runs = 0, sig = 0;
+  const box = plotBox('plot', W, 200, 'Две группы'), svg = box.firstElementChild, read = readout();
+  function run(count = true) {
+    a = Array.from({ length: n }, randn); b = Array.from({ length: n }, () => diff + randn());
+    if (count) { runs++; if (welch(a, b).p < 0.05) sig++; }
+  }
+  const reset = () => { runs = 0; sig = 0; run(); };
+  function draw() {
+    const sc = scale(-4, 6, 0, 1, W, 200, { l: 40, r: 14, t: 10, b: 30 }), w = welch(a, b);
+    const row = (xs, y, label) => `<text class="lab" x="${M.l}" y="${y - 30}">${label}</text>` + xs.map((x, i) => `<circle class="dotp" cx="${sc.px(x)}" cy="${y - 6 + ((i % 5) - 2) * 9}" r="3.8" fill-opacity=".75"/>`).join('') +
+      `<line class="line" x1="${sc.px(mean(xs))}" x2="${sc.px(mean(xs))}" y1="${y - 32}" y2="${y + 24}"/>`;
+    svg.innerHTML = `<line class="axis" x1="40" x2="${W - 14}" y1="170" y2="170"/>` + steps(-4, 6, 1).map((v) => `<text class="lab" x="${sc.px(v)}" y="186" text-anchor="middle">${v}</text>`).join('') + row(a, 55, 'группа A') + row(b, 130, 'группа B');
+    setRead(read, [['Разница средних', fmt(mean(b) - mean(a), 2)], ['t', fmt(w.t, 2)], ['Степеней свободы', fmt(w.df, 1)], ['p-value', fmt(w.p, 3)], ['Вывод при α = 0,05', w.p < 0.05 ? 'значимо' : 'не значимо'],
+      ['Значимых из ' + runs + ' экспериментов', `${sig} (${pct(sig / runs, 0)})`]]);
+  }
+  reset(); draw();
+  return figure('Сравнение средних двух групп из N(0, 1) и N(Δ, 1)', box,
+    el('div', { class: 'ctls' }, range('Истинная разница Δ', 0, 2, 0.1, diff, (v) => { diff = v; reset(); draw(); }, (v) => fmt(v, 1)), range('Размер группы n', 3, 100, 1, n, (v) => { n = v; reset(); draw(); })),
+    el('div', { class: 'row' }, button('Повторить эксперимент', () => { run(); draw(); }), button('×100', () => { for (let i = 0; i < 100; i++) run(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Линии — средние групп. При Δ = 0 доля значимых сходится к 5%, при Δ > 0 это уже мощность теста.'));
+}
+
+/** Критерий Манна — Уитни против t-теста на перетаскиваемых точках. */
+function vizNonparam() {
+  const M_ = 8, XMAX = 20;
+  const start = { a: [2.5, 4, 5, 6, 7.5, 8, 9.5, 11], b: [6, 7.5, 9, 10, 11, 12.5, 13.5, 15] };
+  let a = start.a.slice(), b = start.b.slice();
+  // Distribution of the rank sum of one group of 8 among 16 ranks: number of subsets by sum.
+  const dp = Array.from({ length: M_ + 1 }, () => ({})); dp[0][0] = 1;
+  for (let r = 1; r <= 2 * M_; r++) for (let j = Math.min(r, M_); j >= 1; j--) for (const [s, c] of Object.entries(dp[j - 1])) dp[j][+s + r] = (dp[j][+s + r] || 0) + c;
+  const totalSub = Object.values(dp[M_]).reduce((x, y) => x + y, 0), expected = (M_ * (2 * M_ + 1)) / 2;
+  const mwP = (rankSum) => Object.entries(dp[M_]).reduce((acc, [s, c]) => acc + (Math.abs(+s - expected) >= Math.abs(rankSum - expected) - 1e-9 ? c : 0), 0) / totalSub;
+  const box = plotBox('plot', W, 220, 'Две группы точек'), svg = box.firstElementChild, read = readout();
+  const sc = scale(0, XMAX, 0, 1, W, 220, { l: 40, r: 14, t: 10, b: 30 });
+  svg.innerHTML = `<g id="np-dyn"></g><g id="np-pts"></g>`;
+  const dyn = svg.querySelector('#np-dyn'), pts = svg.querySelector('#np-pts');
+  const dots = [...a.map((_, i) => ['a', i]), ...b.map((_, i) => ['b', i])].map(([g, i]) => { const c = makeDot(pts, `${g === 'a' ? 'A' : 'B'} ${i + 1}`, 7); c.dataset.g = g; c.dataset.i = i; return c; });
+  function draw() {
+    const all = [...a.map((x, i) => ({ x, g: 'a', i })), ...b.map((x, i) => ({ x, g: 'b', i }))].sort((p, q) => p.x - q.x);
+    all.forEach((o, r) => { o.rank = r + 1; });
+    const rankA = sum(all.filter((o) => o.g === 'a').map((o) => o.rank)), pm = mwP(rankA), pt = welch(a, b).p;
+    const yA = 70, yB = 150;
+    dots.forEach((c) => { const g = c.dataset.g, i = +c.dataset.i, x = (g === 'a' ? a : b)[i]; c.setAttribute('cx', sc.px(x)); c.setAttribute('cy', (g === 'a' ? yA : yB) - (i % 2) * 18 + 8); c.setAttribute('aria-valuenow', x.toFixed(2)); });
+    dyn.innerHTML = `<text class="lab" x="40" y="22">группа A</text><text class="lab" x="40" y="104">группа B</text><line class="axis" x1="40" x2="${W - 14}" y1="190" y2="190"/>` +
+      steps(0, XMAX, 2).map((v) => `<text class="lab" x="${sc.px(v)}" y="206" text-anchor="middle">${v}</text>`).join('') +
+      all.map((o) => `<text class="lab" x="${sc.px(o.x)}" y="${(o.g === 'a' ? yA : yB) - (o.i % 2) * 18 + 30}" text-anchor="middle">${o.rank}</text>`).join('');
+    setRead(read, [['Сумма рангов A', rankA], ['Ожидаемая при H₀', expected], ['p Манна — Уитни (точный)', fmt(pm, 3)], ['p t-теста (Уэлч)', fmt(pt, 3)]]);
+  }
+  dots.forEach((c) => {
+    const g = c.dataset.g, i = +c.dataset.i, arr = () => (g === 'a' ? a : b);
+    enableDrag(svg, c, (pt) => { arr()[i] = Math.min(XMAX, Math.max(0, sc.ix(pt.x))); draw(); }, (dx) => { arr()[i] = Math.min(XMAX, Math.max(0, arr()[i] + dx * 0.25)); draw(); });
+  });
+  draw();
+  const maxA = () => { const i = a.indexOf(Math.max(...a)); a[i] = 19.5; draw(); };
+  return figure('Перетащите точки: цифры под ними — ранги', box,
+    el('div', { class: 'row' }, 'Расстановка:', button('исходная', () => { a = start.a.slice(); b = start.b.slice(); draw(); }), button('выброс в A', () => { a = start.a.slice(); b = start.b.slice(); maxA(); })), read,
+    el('p', { class: 'hint' }, 'Выброс получает лишь последний ранг, сколько бы он ни весил. Поэтому критерий Манна — Уитни почти не реагирует, а t-тест теряет значимость.'));
+}
+
+/** Множественные проверки. */
+function vizMultiple() {
+  let m = 20, k = 0, method = 'none', runs = 0, anyFalse = 0, ps = [], real = [];
+  const COLS = 10, CELL = 30, box = plotBox('plot', COLS * CELL + 8, 8, 'Результаты проверок'), svg = box.firstElementChild, read = readout();
+  function once(count = true) {
+    real = Array.from({ length: m }, (_, i) => i < k); ps = real.map((r) => (r ? 2 * (1 - normCdf(Math.abs(3 + randn()))) : Math.random()));
+    if (count) { runs++; if (decide().some((d, i) => d && !real[i])) anyFalse++; }
+  }
+  function decide() {
+    if (method === 'none') return ps.map((p) => p < 0.05);
+    if (method === 'bonf') return ps.map((p) => p < 0.05 / m);
+    const order = ps.map((p, i) => [p, i]).sort((x, y) => x[0] - y[0]); let cut = -1;
+    order.forEach(([p], r) => { if (p <= ((r + 1) / m) * 0.05) cut = r; });
+    const out = Array(m).fill(false); for (let r = 0; r <= cut; r++) out[order[r][1]] = true; return out;
+  }
+  const reset = () => { runs = 0; anyFalse = 0; once(); };
+  function draw() {
+    const rows = Math.ceil(m / COLS), h = rows * CELL + 8, d = decide();
+    svg.setAttribute('viewBox', `0 0 ${COLS * CELL + 8} ${h}`);
+    svg.innerHTML = d.map((flag, i) => `<rect x="${4 + (i % COLS) * CELL}" y="${4 + Math.floor(i / COLS) * CELL}" width="${CELL - 4}" height="${CELL - 4}" rx="4" fill="${flag ? 'var(--text)' : 'none'}" stroke="var(--text)" stroke-width="${real[i] ? 3 : 1}" stroke-opacity="${real[i] ? 1 : 0.35}"/>`).join('');
+    const fd = d.filter((x, i) => x && !real[i]).length, td = d.filter((x, i) => x && real[i]).length;
+    setRead(read, [['Ложных тревог в этом запуске', fd], ['Найдено настоящих эффектов', `${td} из ${k}`], ['Запусков с хотя бы одной ложной тревогой', `${anyFalse} из ${runs} (${pct(anyFalse / runs, 0)})`], ['Без поправки в теории при k = 0', pct(1 - 0.95 ** m, 0)]]);
+  }
+  reset(); draw();
+  return figure('Каждый квадрат — одна проверка', el('div', { class: 'row' }, seg([['none', 'Без поправки'], ['bonf', 'Бонферрони'], ['bh', 'Бенджамини — Хохберг']], method, (x) => { method = x; reset(); draw(); })), box,
+    el('div', { class: 'ctls' }, range('Проверок m', 1, 100, 1, m, (v) => { m = v; k = Math.min(k, m); reset(); draw(); }), range('Из них настоящих эффектов', 0, 10, 1, k, (v) => { k = Math.min(v, m); reset(); draw(); })),
+    el('div', { class: 'row' }, button('Повторить', () => { once(); draw(); }), button('×100', () => { for (let i = 0; i < 100; i++) once(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Закрашен квадрат — проверка объявлена значимой. Жирная рамка — эффект там настоящий. Остальные — чистый шум.'));
+}
+
+/** A/A: единица рандомизации и единица анализа. */
+function vizAA() {
+  let users = 50, sessions = 5, naive = [], byUser = [];
+  const RUNS = 400, a = plotBox('plot', 300, 190, 'p-value по сессиям'), b = plotBox('plot', 300, 190, 'p-value по пользователям'), sa = a.firstElementChild, sb = b.firstElementChild, read = readout();
+  function simulate() {
+    naive = []; byUser = [];
+    for (let r = 0; r < RUNS; r++) {
+      const g = [0, 1].map(() => { let s = 0, s2 = 0, N = 0; const um = []; for (let u = 0; u < users; u++) { const e = randn(); let t = 0; for (let j = 0; j < sessions; j++) { const x = e + randn(); s += x; s2 += x * x; N++; t += x; } um.push(t / sessions); } return { s, s2, N, um }; });
+      const mv = (o) => { const m = o.s / o.N; return [m, (o.s2 - o.N * m * m) / (o.N - 1)]; }, [m0, v0] = mv(g[0]), [m1, v1] = mv(g[1]);
+      naive.push(tTwoTail(Math.abs((m0 - m1) / Math.sqrt(v0 / g[0].N + v1 / g[1].N)), g[0].N + g[1].N - 2)); byUser.push(welch(g[0].um, g[1].um).p);
+    }
+  }
+  const panel = (svg, ps) => {
+    const h = histogram(ps, 0, 1, 10), sc = scale(0, 1, 0, 6, 300, 190, { l: 28, r: 8, t: 10, b: 26 });
+    svg.innerHTML = `<line class="axis" x1="28" x2="292" y1="164" y2="164"/>` + [0, 0.5, 1].map((v) => `<text class="lab" x="${sc.px(v)}" y="180" text-anchor="${v === 1 ? 'end' : 'middle'}">${fmt(v, 1)}</text>`).join('') +
+      barsSvg(sc, h.centers, h.dens, sc.px(0.1) - sc.px(0) - 1, 'hist') + `<line class="line dash" x1="28" x2="292" y1="${sc.py(1)}" y2="${sc.py(1)}"/><rect x="${sc.px(0)}" y="10" width="${sc.px(0.05) - sc.px(0)}" height="154" fill="var(--text)" fill-opacity=".12"/>`;
+  };
+  function draw() {
+    panel(sa, naive); panel(sb, byUser);
+    const fp = (ps) => ps.filter((p) => p < 0.05).length / ps.length;
+    setRead(read, [['Ложных тревог: сессии как независимые', pct(fp(naive), 1)], ['Ложных тревог: усреднили по пользователям', pct(fp(byUser), 1)], ['Должно быть', '5,0%']]);
+  }
+  simulate(); draw();
+  const update = () => { simulate(); draw(); };
+  return figure('400 A/A-тестов: на самом деле разницы нет', el('div', { class: 'grid2' }, el('div', {}, el('div', { class: 'hint' }, 'Каждая сессия — отдельное наблюдение'), a), el('div', {}, el('div', { class: 'hint' }, 'Каждый пользователь — одно наблюдение'), b)),
+    el('div', { class: 'ctls' }, range('Пользователей в группе', 20, 200, 10, users, (v) => { users = v; update(); }), range('Сессий на пользователя', 1, 20, 1, sessions, (v) => { sessions = v; update(); })),
+    el('div', { class: 'row' }, button('Повторить 400 тестов', update)), read,
+    el('p', { class: 'hint' }, 'Серая полоса — p < 0,05, пунктир — равномерный уровень. Сессии одного пользователя похожи, поэтому считать их независимыми нельзя.'));
+}
+
+/** Ratio-метрики: отношение сумм, среднее отношений, дельта-метод. */
+function vizRatio() {
+  let n = 200, spread = 0.8, v = [], c = [];
+  const box = plotBox('plot', W, H, 'Просмотры и клики пользователей'), svg = box.firstElementChild, read = readout();
+  const gen = () => { const vs = [], cs = []; for (let i = 0; i < n; i++) { const z = randn(), views = Math.max(1, Math.round(Math.exp(2.2 + spread * z))), q = Math.min(0.6, 0.12 * Math.exp(-0.35 * z)); let k = 0; for (let j = 0; j < views; j++) k += Math.random() < q; vs.push(views); cs.push(k); } return [vs, cs]; };
+  const ratio = (vs, cs) => sum(cs) / sum(vs);
+  let empirical = 0;
+  function resample() {
+    [v, c] = gen(); const reps = [];
+    for (let r = 0; r < 200; r++) { const [vs, cs] = gen(); reps.push(ratio(vs, cs)); } empirical = sd(reps);
+  }
+  function draw() {
+    const R = ratio(v, c), mr = mean(v.map((x, i) => c[i] / x)), vb = mean(v), cv = mean(v.map((x, i) => (x - vb) * (c[i] - mean(c))));
+    const delta = Math.sqrt((variance(c) + R * R * variance(v) - 2 * R * cv * (n / (n - 1))) / (n * vb * vb));
+    const xmax = Math.max(10, quantile(v, 0.98) * 1.1), ymax = Math.max(5, quantile(c, 0.98) * 1.2), sc = scale(0, xmax, 0, ymax);
+    svg.innerHTML = xAxis(sc, steps(0, xmax, xmax > 60 ? 20 : xmax > 30 ? 10 : 5)) + yAxis(sc, steps(0, ymax, ymax > 40 ? 10 : 5)) +
+      v.map((x, i) => (x <= xmax && c[i] <= ymax ? `<circle class="dotp" cx="${sc.px(x)}" cy="${sc.py(c[i])}" r="2.6" fill-opacity=".45"/>` : '')).join('') +
+      `<line class="line" x1="${sc.px(0)}" y1="${sc.py(0)}" x2="${sc.px(xmax)}" y2="${sc.py(R * xmax)}"/><line class="line dash" x1="${sc.px(0)}" y1="${sc.py(0)}" x2="${sc.px(xmax)}" y2="${sc.py(mr * xmax)}"/>` +
+      `<text class="lab" x="${W - M.r}" y="${H - 2}" text-anchor="end">просмотры пользователя</text><text class="lab" x="${M.l + 6}" y="${M.t + 8}">клики</text>`;
+    setRead(read, [['CTR как отношение сумм (сплошная)', pct(R, 2)], ['Среднее CTR пользователей (пунктир)', pct(mr, 2)], ['Погрешность по дельта-методу', pct(delta, 2)], ['Погрешность по 200 повторам', pct(empirical, 2)]]);
+  }
+  resample(); draw();
+  const update = () => { resample(); draw(); };
+  return figure('Каждая точка — пользователь', box, el('div', { class: 'ctls' }, range('Пользователей n', 50, 500, 10, n, (x) => { n = x; update(); }), range('Разброс активности', 0, 1.5, 0.1, spread, (x) => { spread = x; update(); }, (x) => fmt(x, 1))),
+    el('div', { class: 'row' }, button('Новая выборка', update)), read,
+    el('p', { class: 'hint' }, 'Тяжёлые пользователи кликают реже. Если активность у всех одинакова (разброс 0), две оценки совпадают, при разбросе расходятся.'));
+}
+
+const NOTES = {
+  ab: {
+    title: 'Гипотезы и A/B', section: true,
+    body: () => `
+<p class="lead">Проверка гипотез — способ решать по данным, есть ли эффект, не принимая случайный шум за сигнал. A/B-тест — её самое частое применение: две группы пользователей, одна метрика, один вопрос.</p>
+<p>Раздел идёт от логики ошибок через p-value и мощность к практике: t-тест, непараметрические критерии, множественные проверки, A/A-тесты и метрики-отношения. Опирается на ${xlink('e', 'ci', 'доверительные интервалы')} и ${xlink('d', 'clt', 'ЦПТ')}.</p>`,
+    kids: [['hypotheses', 'Гипотезы и ошибки', 'H₀, H₁, ошибки двух родов'], ['pvalue', 'p-value', 'что это такое и чем не является'], ['power', 'Мощность и MDE', 'сколько нужно данных, чтобы увидеть эффект'],
+      ['ttest', 't-тест', 'сравнение средних двух групп'], ['nonparametric', 'Непараметрические', 'сравнение рангов вместо значений'], ['multiple', 'Множественные проверки', 'много метрик — много шансов ошибиться'],
+      ['aa', 'A/A и сплитование', 'проверка самого инструмента'], ['ratio', 'Ratio-метрики', 'CTR и другие отношения']],
+  },
+  hypotheses: {
+    title: 'Гипотезы и ошибки', parent: 'ab',
+    body: () => `
+<p class="lead">Мы проверяем нулевую гипотезу H₀ («эффекта нет») против альтернативы H₁ и заранее выбираем порог, после которого H₀ отвергаем. Ошибиться можно двумя способами.</p>
+<table>
+<tr><th>Ошибка</th><th>Что случилось</th><th>Вероятность</th></tr>
+<tr><td>I рода: ложная тревога</td><td>отвергли H₀, хотя эффекта нет</td><td>α</td></tr>
+<tr><td>II рода: пропуск</td><td>не отвергли H₀, хотя эффект есть</td><td>β</td></tr>
+</table>
+<div class="formula">мощность = 1 − β = P(отвергнуть H₀ | эффект есть)</div>
+<h2>Попробуйте</h2>
+<p>Пунктирная кривая — статистика при наличии эффекта, сплошная — при его отсутствии. Двигайте порог: α и β меняются в противоположные стороны, одну ошибку нельзя уменьшить, не увеличив другую. Увеличьте размер эффекта: кривые расходятся, и падают обе ошибки сразу.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Выбор порога — это выбор α. Как не переплатить за данные ради нужной мощности, говорит ${link('power', 'мощность и MDE')}, а как именно по данным принимают решение — ${link('pvalue', 'p-value')}.</p>`,
+    viz: vizErrors,
+  },
+  pvalue: {
+    title: 'p-value', parent: 'ab',
+    body: () => `
+<p class="lead">p-value — вероятность увидеть данные не менее экстремальные, чем наши, если H₀ верна. Это не вероятность того, что H₀ верна.</p>
+<div class="formula">p = P(|Z| ≥ |z_набл|  |  H₀)</div>
+<h2>Попробуйте</h2>
+<p>Гистограмма — 2000 A/A-запусков: пользователей делят на две группы, а разницы на самом деле нет. Двигайте наблюдённое z. Тёмные столбцы — запуски, где шум дал не меньший перекос. Их доля и есть p-value. Справа p-value тех же запусков: при верной H₀ он распределён равномерно, поэтому порог 0,05 даёт ровно 5% ложных тревог.</p>
+<!--viz-->
+<h2>Чем p-value не является</h2>
+<p>p = 0,03 не значит «эффект существует с вероятностью 97%» и ничего не говорит о размере эффекта. Он отвечает только на вопрос «насколько странны данные, если эффекта нет».</p>
+<h2>Где пригодится</h2>
+<p>В ${link('ttest', 't-тесте')}, при ${link('multiple', 'множественных проверках')}, где одного порога уже недостаточно.</p>`,
+    viz: vizPValue,
+  },
+  power: {
+    title: 'Мощность и MDE', parent: 'ab',
+    body: () => `
+<p class="lead">Мощность — шанс заметить эффект, если он есть. MDE (минимальный обнаруживаемый эффект) — самый маленький эффект, который тест при заданных размере группы, α и мощности заметит.</p>
+<div class="formula">n ≈ 2p(1 − p) · (z₁₋α/₂ + z_мощн)² / MDE²</div>
+<p>Размер нужной группы растёт как 1/MDE²: чтобы заметить вдвое меньший эффект, нужно вчетверо больше пользователей. Это следствие того, что погрешность среднего убывает как 1/√n, см. ${xlink('e', 'fisher', 'информацию Фишера')}.</p>
+<h2>Попробуйте</h2>
+<p>Двигайте размер группы: точка скользит по кривой MDE. Задайте желаемый эффект (пунктир) и смотрите, сколько пользователей нужно в группе (кружок). Поднимите мощность до 90% или снизьте α до 1%: цена в пользователях растёт.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Размер выборки считают до запуска эксперимента. Остановка «как только станет значимо» ломает гарантии ${link('pvalue', 'p-value')}.</p>`,
+    viz: vizPower,
+  },
+  ttest: {
+    title: 't-тест', parent: 'ab',
+    body: () => `
+<p class="lead">t-тест сравнивает средние двух групп с учётом шума: насколько наблюдаемая разница больше типичной случайной.</p>
+<div class="formula">t = (x̄ₐ − x̄ᵦ) / √(sₐ²/nₐ + sᵦ²/nᵦ)</div>
+<p>Статистика t при верной H₀ следует ${xlink('d', 'student', 'распределению Стьюдента')}, откуда берётся ${link('pvalue', 'p-value')}.</p>
+<h2>Попробуйте</h2>
+<p>Каждая точка — наблюдение. Задайте истинную разницу и размер группы, повторяйте эксперимент. При нулевой разнице значимым (p &lt; 0,05) окажется примерно каждый двадцатый тест: это α. При ненулевой доля значимых — мощность. На малых группах она низкая, и реальный эффект часто пропускается.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Основной инструмент A/B-тестов на средних метриках. Если в данных есть выбросы, посмотрите на ${link('nonparametric', 'непараметрические критерии')}.</p>`,
+    viz: vizTTest,
+  },
+  nonparametric: {
+    title: 'Непараметрические', parent: 'ab',
+    body: () => `
+<p class="lead">Непараметрические критерии не требуют формы распределения: они сравнивают не значения, а ранги — места в общем упорядоченном ряду.</p>
+<h2>Идея критерия Манна — Уитни</h2>
+<p>Объединяем обе группы, упорядочиваем, нумеруем. Если эффекта нет, ранги группы A случайно размазаны по всему ряду, и их сумма близка к ожидаемой. Выброс получает всего лишь последний ранг, насколько бы большим он ни был.</p>
+<h2>Попробуйте</h2>
+<p>Двигайте точки, цифры под ними — ранги. Утащите правую точку группы A далеко вправо (или нажмите «выброс в A»): p-value t-теста растёт, потому что выброс раздул разброс, а критерий Манна — Уитни реагирует слабо. Для 8 + 8 точек его p-value считается точно, перебором всех раскладок рангов.</p>
+<!--viz-->
+<h2>Цена</h2>
+<p>Если данные хорошие и близки к нормальным, ранговый критерий слегка менее мощен, чем ${link('ttest', 't-тест')}. Он выигрывает на выбросах и тяжёлых хвостах.</p>
+<h2>Где пригодится</h2>
+<p>Метрики с длинными хвостами, порядковые оценки. Другой путь — ${xlink('e', 'bootstrap', 'бутстреп')}.</p>`,
+    viz: vizNonparam,
+  },
+  multiple: {
+    title: 'Множественные проверки', parent: 'ab',
+    body: () => `
+<p class="lead">Чем больше метрик и срезов проверяешь, тем вероятнее найти «эффект» среди чистого шума.</p>
+<div class="formula">P(хотя бы одна ложная тревога) = 1 − (1 − α)ᵐ   (при m = 20 и α = 0,05 это 64%)</div>
+<table>
+<tr><th>Поправка</th><th>Что делает</th></tr>
+<tr><td>Бонферрони</td><td>использует порог α/m: строго, защищает от любой ложной тревоги, но теряет эффекты</td></tr>
+<tr><td>Бенджамини — Хохберг</td><td>контролирует долю ложных открытий среди найденного: мягче и мощнее</td></tr>
+</table>
+<h2>Попробуйте</h2>
+<p>Оставьте «без поправки» и поставьте m = 20: примерно в двух запусках из трёх хотя бы один квадрат загорится зря. Добавьте несколько настоящих эффектов и сравните, сколько находят Бонферрони и Бенджамини — Хохберг и сколько ложных тревог остаётся.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Любой отчёт с десятком метрик и разрезов по платформам. Проверка инструмента — ${link('aa', 'A/A-тесты')}, логика порога — ${link('pvalue', 'p-value')}.</p>`,
+    viz: vizMultiple,
+  },
+  aa: {
+    title: 'A/A и сплитование', parent: 'ab',
+    body: () => `
+<p class="lead">A/A-тест — эксперимент, в котором обе группы получают одно и то же. Он проверяет сам инструмент: если эффекта нет, значимые результаты должны быть редки, около α.</p>
+<h2>Единица рандомизации и единица анализа</h2>
+<p>Типичная поломка: пользователей делят на группы (единица рандомизации — пользователь), а тест считает по сессиям. Сессии одного пользователя похожи, но считаются независимыми, и значимость раздувается.</p>
+<h2>Попробуйте</h2>
+<p>Слева p-value, когда каждая сессия считается отдельным наблюдением, справа — когда данные сначала усреднили по пользователю. При одной сессии на пользователя разницы нет. Увеличивайте число сессий: слева p-value скапливается у нуля, ложных тревог становится в разы больше пяти процентов, справа остаётся ровная картина.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Перед запуском новой платформы экспериментов и после её изменений. Схожая задача для отношений — ${link('ratio', 'ratio-метрики')}, а про ошибочные срабатывания в целом — ${link('multiple', 'множественные проверки')}.</p>`,
+    viz: vizAA,
+  },
+  ratio: {
+    title: 'Ratio-метрики', parent: 'ab',
+    body: () => `
+<p class="lead">Метрика-отношение — это сумма одного, делённая на сумму другого: например, CTR = клики / показы. Единица анализа — пользователь, а у него и числитель, и знаменатель случайны.</p>
+<div class="formula">R = Σcᵢ / Σvᵢ,   Var(R) ≈ [Var(c) + R² Var(v) − 2R Cov(c, v)] / (n · v̄²)</div>
+<p>Формула справа — дельта-метод: погрешность отношения выражают через дисперсии и ковариацию числителя и знаменателя.</p>
+<h2>Попробуйте</h2>
+<p>Среднее отношений по пользователям и отношение сумм — разные числа: второе взвешивает пользователей по числу показов. При одинаковой активности они совпадают, при разброшенной расходятся. Нижняя пара чисел сверяет формулу с практикой: погрешность по дельта-методу совпадает с разбросом отношения по 200 повторным выборкам.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>CTR, выручка на сессию, доля заказов на пользователя. Если формулу применять неохота, вспомните ${xlink('e', 'bootstrap', 'бутстреп')}, а единицу анализа выбирайте по правилам ${link('aa', 'A/A-тестов')}.</p>`,
+    viz: vizRatio,
+  },
+};
+mountSection({ proto: 'f', notes: NOTES, order: ['ab', 'hypotheses', 'pvalue', 'power', 'ttest', 'nonparametric', 'multiple', 'aa', 'ratio'] });
+</script>
+</body>
+</html>

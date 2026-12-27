@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип G: раздел «Зависимости»</title>
+<link rel="stylesheet" href="../stats-kit.css">
+</head>
+<body>
+<div class="draft">Прототип G — черновик на согласование. Тексты и визуализации раздела «Зависимости» предложены, на сайт не добавлены. Формулы тут простым текстом, на сайте будет KaTeX.</div>
+<div class="layout"><nav class="tree" id="tree" aria-label="Темы"></nav><main id="main"></main></div>
+<script src="../stats-kit.js"></script>
+<script>
+const pearson = (xs, ys) => { const mx = mean(xs), my = mean(ys); const sxy = sum(xs.map((x, i) => (x - mx) * (ys[i] - my))), sxx = sum(xs.map((x) => (x - mx) ** 2)), syy = sum(ys.map((y) => (y - my) ** 2)); return sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0; };
+const ranks = (a) => { const idx = a.map((v, i) => [v, i]).sort((p, q) => p[0] - q[0]), r = Array(a.length); for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; for (let k = i; k <= j; k++) r[idx[k][1]] = (i + j) / 2 + 1; i = j + 1; } return r; };
+const spearman = (xs, ys) => pearson(ranks(xs), ranks(ys));
+const ols = (xs, ys) => { const mx = mean(xs), my = mean(ys), sxx = sum(xs.map((x) => (x - mx) ** 2)), b = sxx ? sum(xs.map((x, i) => (x - mx) * (ys[i] - my))) / sxx : 0; return { b, a: my - b * mx }; };
+
+/** Совместное распределение: срез и условное распределение. */
+function vizJoint() {
+  const N = 400, X0 = 50, Y0 = 56, S = 340, VW = 640, VH = 430, LIM = 3.5;
+  let rho = 0.7, slice = 0.8, z1 = [], z2 = [];
+  const box = plotBox('plot', VW, VH, 'Облако пар и распределения'), svg = box.firstElementChild, read = readout();
+  const resample = () => { z1 = Array.from({ length: N }, randn); z2 = Array.from({ length: N }, randn); };
+  const px = (v) => X0 + ((v + LIM) / (2 * LIM)) * S, py = (v) => Y0 + S - ((v + LIM) / (2 * LIM)) * S;
+  function draw() {
+    const k = Math.sqrt(1 - rho * rho), pts = z1.map((x, i) => [x, rho * x + k * z2[i]]), inSlice = (x) => Math.abs(x - slice) < 0.25, cond = pts.filter((p) => inSlice(p[0]));
+    const grid1 = grid(-LIM, LIM, 160), curveR = (f) => grid1.map((v, i) => `${i ? 'L' : 'M'}${(X0 + S + 20 + f(v) * 80).toFixed(1)} ${py(v).toFixed(1)}`).join('');
+    const curveT = grid1.map((v, i) => `${i ? 'L' : 'M'}${px(v).toFixed(1)} ${(Y0 - 6 - normPdf(v) * 40).toFixed(1)}`).join('');
+    svg.innerHTML = `<rect x="${px(slice - 0.25)}" y="${Y0}" width="${px(slice + 0.25) - px(slice - 0.25)}" height="${S}" class="band"/><rect x="${X0}" y="${Y0}" width="${S}" height="${S}" fill="none" stroke="var(--border)"/>` +
+      pts.map(([x, y]) => (Math.abs(x) < LIM && Math.abs(y) < LIM ? `<circle class="dotp" cx="${px(x)}" cy="${py(y)}" r="${inSlice(x) ? 3.4 : 2.4}" fill-opacity="${inSlice(x) ? 0.95 : 0.35}"/>` : '')).join('') +
+      `<line class="line" x1="${px(-LIM)}" y1="${py(-LIM * rho)}" x2="${px(LIM)}" y2="${py(LIM * rho)}"/>` +
+      `<path class="curve dash" d="${curveT}"/><path class="curve dash" d="${curveR((v) => normPdf(v))}"/><path class="curve" d="${curveR((v) => normPdf(v, rho * slice, Math.max(k, 0.05)))}"/>` +
+      `<text class="lab" x="${px(0)}" y="${VH - 4}" text-anchor="middle">X</text><text class="lab" x="${X0 - 8}" y="${Y0 + 8}" text-anchor="end">Y</text>` +
+      `<text class="note" x="${X0 + S + 20}" y="${Y0 + 12}">распределение Y</text><text class="lab" x="${X0 + S + 20}" y="${Y0 + 26}">пунктир — общее, сплошная — в срезе</text>`;
+    setRead(read, [['Корреляция ρ', fmt(rho)], ['Среднее Y в срезе ρ·x', fmt(rho * slice)], ['σ(Y) в срезе √(1−ρ²)', fmt(k)], ['σ(Y) общее', '1,00'], ['Точек в срезе', cond.length]]);
+  }
+  resample(); draw();
+  return figure('Пары (X, Y) из нормальной совместной модели', box,
+    el('div', { class: 'ctls' }, range('Корреляция ρ', -0.99, 0.99, 0.01, rho, (v) => { rho = v; draw(); }, (v) => fmt(v)), range('Срез по X', -3, 3, 0.1, slice, (v) => { slice = v; draw(); }, (v) => fmt(v, 1))),
+    el('div', { class: 'row' }, button('Новое облако', () => { resample(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Сплошная линия на облаке — среднее Y при каждом X. Вверху — общее распределение X.'));
+}
+
+/** Пирсон и Спирмен на перетаскиваемых точках. */
+function vizCorrelation() {
+  const L = [[1, 1.5], [2, 1.8], [2.5, 3.4], [3.2, 3], [4, 4.4], [4.5, 4], [5.5, 6], [6, 5.2], [7, 7.4], [7.5, 6.6], [8.5, 8.8], [9, 8.2]];
+  const PRESETS = {
+    lin: L,
+    mono: L.map(([x]) => [x, 0.22 * Math.exp(0.4 * x)]),
+    out: [...L.slice(0, 11).map(([x, y]) => [x * 0.95, y * 0.95]), [9.5, 0.6]],
+    par: L.map(([x]) => [x, ((x - 5) ** 2) / 2.7 + 0.5]),
+    none: [[2, 6], [7, 2], [4, 8], [8, 7], [5, 5], [1, 3], [6, 9], [3, 1], [9, 4], [5.5, 2.5], [2.5, 4], [7.5, 5.5]],
+  };
+  let pts = PRESETS.lin.map((p) => p.slice());
+  const VH = 340, sc = scale(0, 10, 0, 10, W, VH, { l: 40, r: 14, t: 10, b: 30 }), box = plotBox('plot', W, VH, 'Точки на плоскости'), svg = box.firstElementChild, read = readout();
+  svg.innerHTML = `<g id="c-dyn"></g><g id="c-pts"></g>`;
+  const dyn = svg.querySelector('#c-dyn'), dots = pts.map((_, i) => makeDot(svg.querySelector('#c-pts'), `Точка ${i + 1}`, 7));
+  const clamp = (v) => Math.min(10, Math.max(0, v));
+  function draw() {
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), { a, b } = ols(xs, ys), r = pearson(xs, ys), rs = spearman(xs, ys);
+    dots.forEach((c, i) => { c.setAttribute('cx', sc.px(pts[i][0])); c.setAttribute('cy', sc.py(pts[i][1])); });
+    dyn.innerHTML = `<rect x="40" y="10" width="${W - 54}" height="${VH - 40}" fill="none" stroke="var(--border)"/>` + steps(0, 10, 2).map((v) => `<text class="lab" x="${sc.px(v)}" y="${VH - 14}" text-anchor="middle">${v}</text><text class="lab" x="34" y="${sc.py(v) + 4}" text-anchor="end">${v}</text>`).join('') +
+      `<line class="line dash" x1="${sc.px(0)}" y1="${sc.py(a)}" x2="${sc.px(10)}" y2="${sc.py(a + 10 * b)}" clip-path="url(#cclip)"/><clipPath id="cclip"><rect x="40" y="10" width="${W - 54}" height="${VH - 40}"/></clipPath>`;
+    setRead(read, [['Пирсон r', fmt(r, 2)], ['Спирмен ρ', fmt(rs, 2)], ['r²: доля объяснённого разброса', fmt(r * r, 2)]]);
+  }
+  dots.forEach((c, i) => enableDrag(svg, c, (pt) => { pts[i] = [clamp(sc.ix(pt.x)), clamp(10 - ((pt.y - 10) / (VH - 40)) * 10)]; draw(); }, (dx, dy) => { pts[i] = [clamp(pts[i][0] + dx * 0.2), clamp(pts[i][1] + dy * 0.2)]; draw(); }));
+  draw();
+  return figure('Двигайте точки и смотрите на два коэффициента', box,
+    el('div', { class: 'row' }, 'Расстановка:', ...[['lin', 'прямая'], ['mono', 'монотонная кривая'], ['out', 'прямая и выброс'], ['par', 'парабола'], ['none', 'облако']].map(([k, t]) => button(t, () => { pts = PRESETS[k].map((p) => p.slice()); draw(); }))), read,
+    el('p', { class: 'hint' }, 'Пунктир — прямая наименьших квадратов.'));
+}
+
+/** Конфаундер и рандомизация. */
+function vizCausation() {
+  const N = 300;
+  let c = 0.8, b = 0, mode = 'obs', z = [], e1 = [], e2 = [];
+  const box = plotBox('plot', W, 300, 'Облако X и Y'), svg = box.firstElementChild, read = readout();
+  const resample = () => { z = Array.from({ length: N }, randn); e1 = Array.from({ length: N }, randn); e2 = Array.from({ length: N }, randn); };
+  function draw() {
+    const xs = z.map((zi, i) => (mode === 'obs' ? c * zi + e1[i] : e1[i])), ys = xs.map((x, i) => b * x + c * z[i] + e2[i]), naive = ols(xs, ys).b;
+    const zx = ols(z, xs), zy = ols(z, ys), rx = xs.map((x, i) => x - (zx.a + zx.b * z[i])), ry = ys.map((y, i) => y - (zy.a + zy.b * z[i])), adj = ols(rx, ry).b;
+    const sc = scale(-4, 4, -6, 6, W, 300, { l: 40, r: 14, t: 10, b: 30 }), q1 = quantile(z, 1 / 3), q2 = quantile(z, 2 / 3), op = (v) => (v < q1 ? 0.18 : v < q2 ? 0.5 : 0.95);
+    const line = (slope, cls) => `<line class="${cls}" x1="${sc.px(-4)}" y1="${sc.py(mean(ys) + slope * (-4 - mean(xs)))}" x2="${sc.px(4)}" y2="${sc.py(mean(ys) + slope * (4 - mean(xs)))}" clip-path="url(#cz)"/>`;
+    svg.innerHTML = `<clipPath id="cz"><rect x="40" y="10" width="${W - 54}" height="260"/></clipPath><rect x="40" y="10" width="${W - 54}" height="260" fill="none" stroke="var(--border)"/>` +
+      xs.map((x, i) => `<circle class="dotp" cx="${sc.px(x)}" cy="${sc.py(ys[i])}" r="3" fill-opacity="${op(z[i])}"/>`).join('') + line(naive, 'line') + line(adj, 'line dash') +
+      steps(-4, 4, 1).map((v) => `<text class="lab" x="${sc.px(v)}" y="286" text-anchor="middle">${v}</text>`).join('') + `<text class="lab" x="${W - 14}" y="296" text-anchor="end">X</text><text class="lab" x="46" y="22">Y</text>`;
+    setRead(read, [['Истинное влияние X на Y', fmt(b)], ['Наклон по облаку (сплошная)', fmt(naive)], ['Наклон с поправкой на Z (пунктир)', fmt(adj)], ['Корреляция X и Y', fmt(pearson(xs, ys))]]);
+  }
+  resample(); draw();
+  return figure('Z влияет и на X, и на Y', el('div', { class: 'row' }, seg([['obs', 'Наблюдаем'], ['rand', 'Назначаем X случайно']], mode, (k) => { mode = k; draw(); })), box,
+    el('div', { class: 'ctls' }, range('Влияние Z на X и Y', 0, 1.2, 0.05, c, (v) => { c = v; draw(); }, (v) => fmt(v)), range('Истинное влияние X на Y', 0, 1, 0.05, b, (v) => { b = v; draw(); }, (v) => fmt(v))),
+    el('div', { class: 'row' }, button('Новое облако', () => { resample(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Тон точки — уровень Z (светлые: низкий, тёмные: высокий). Оставьте истинное влияние 0: связь в облаке всё равно есть.'));
+}
+
+/** Регрессия: подбери прямую руками. */
+function vizRegression() {
+  const START = [[1, 2.4], [2, 2.1], [3, 4.4], [4, 3.6], [5, 5.8], [6, 5.1], [7, 6.9], [8, 7.8], [9, 7.2]];
+  let pts = START.map((p) => p.slice()), my = { a: 8, b: -0.3 };
+  const VH = 340, sc = scale(0, 10, 0, 10, W, VH, { l: 40, r: 14, t: 10, b: 30 }), box = plotBox('plot', W, VH, 'Точки и две прямые'), svg = box.firstElementChild, read = readout();
+  svg.innerHTML = `<g id="r-dyn"></g><g id="r-pts"></g>`;
+  const dyn = svg.querySelector('#r-dyn'), dots = pts.map((_, i) => makeDot(svg.querySelector('#r-pts'), `Точка ${i + 1}`, 7)), clamp = (v) => Math.min(10, Math.max(0, v));
+  let sliders = {};
+  function draw() {
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), fit = ols(xs, ys), sse = (l) => sum(pts.map(([x, y]) => (y - (l.a + l.b * x)) ** 2)), sst = sum(ys.map((y) => (y - mean(ys)) ** 2));
+    dots.forEach((c, i) => { c.setAttribute('cx', sc.px(pts[i][0])); c.setAttribute('cy', sc.py(pts[i][1])); });
+    const ln = (l, cls) => `<line class="${cls}" x1="${sc.px(0)}" y1="${sc.py(l.a)}" x2="${sc.px(10)}" y2="${sc.py(l.a + 10 * l.b)}" clip-path="url(#rclip)"/>`;
+    dyn.innerHTML = `<clipPath id="rclip"><rect x="40" y="10" width="${W - 54}" height="${VH - 40}"/></clipPath><rect x="40" y="10" width="${W - 54}" height="${VH - 40}" fill="none" stroke="var(--border)"/>` +
+      steps(0, 10, 2).map((v) => `<text class="lab" x="${sc.px(v)}" y="${VH - 14}" text-anchor="middle">${v}</text><text class="lab" x="34" y="${sc.py(v) + 4}" text-anchor="end">${v}</text>`).join('') +
+      pts.map(([x, y]) => `<line class="line dash" x1="${sc.px(x)}" x2="${sc.px(x)}" y1="${sc.py(y)}" y2="${sc.py(my.a + my.b * x)}" clip-path="url(#rclip)"/>`).join('') + ln(my, 'line dash') + ln(fit, 'curve');
+    setRead(read, [['МНК: наклон', fmt(fit.b, 2)], ['МНК: сдвиг', fmt(fit.a, 2)], ['R²', fmt(1 - sse(fit) / sst, 2)], ['Сумма квадратов остатков, МНК', fmt(sse(fit), 2)], ['Сумма квадратов остатков, ваша', fmt(sse(my), 2)]]);
+  }
+  dots.forEach((c, i) => enableDrag(svg, c, (pt) => { pts[i] = [clamp(sc.ix(pt.x)), clamp(10 - ((pt.y - 10) / (VH - 40)) * 10)]; draw(); }, (dx, dy) => { pts[i] = [clamp(pts[i][0] + dx * 0.2), clamp(pts[i][1] + dy * 0.2)]; draw(); }));
+  const sA = range('Ваш сдвиг', -2, 10, 0.1, my.a, (v) => { my.a = v; draw(); }, (v) => fmt(v, 1)), sB = range('Ваш наклон', -1, 2, 0.05, my.b, (v) => { my.b = v; draw(); }, (v) => fmt(v, 2));
+  draw();
+  const snap = () => { const f = ols(pts.map((p) => p[0]), pts.map((p) => p[1])); my = { a: f.a, b: f.b }; sA.querySelector('input').value = my.a; sB.querySelector('input').value = my.b; sA.querySelector('output').textContent = fmt(my.a, 1); sB.querySelector('output').textContent = fmt(my.b, 2); draw(); };
+  return figure('Подберите прямую с наименьшей суммой квадратов остатков', box, el('div', { class: 'ctls' }, sA, sB),
+    el('div', { class: 'row' }, button('Как у МНК', snap)), read,
+    el('p', { class: 'hint' }, 'Сплошная — МНК, пунктир — ваша, отрезки — остатки вашей прямой. Точки можно двигать.'));
+}
+
+const NOTES = {
+  dependencies: {
+    title: 'Зависимости', section: true,
+    body: () => `
+<p class="lead">Как связаны две величины и что из этой связи можно заключить. Раздел идёт от совместного распределения к корреляции, затем к самому трудному вопросу — причинности, и к регрессии как главному рабочему инструменту.</p>
+<p>Опирается на ${xlink('d', 'moments', 'моменты')} и ${xlink('d', 'normal', 'нормальное распределение')}. Идеи отсюда нужны и в ${xlink('f', 'aa', 'A/B-тестах')}: рандомизация существует ради причинности.</p>`,
+    kids: [['joint', 'Совместные распределения', 'пары значений, срезы, условные распределения'], ['correlation', 'Корреляция', 'сила линейной и монотонной связи'], ['causation', 'Причинность', 'почему связь ещё не причина'], ['regression', 'Регрессия', 'прямая, ближайшая к точкам']],
+  },
+  joint: {
+    title: 'Совместные распределения', parent: 'dependencies',
+    body: () => `
+<p class="lead">Совместное распределение описывает две случайные величины сразу: какие пары значений встречаются и как часто.</p>
+<h2>Маргинальное и условное</h2>
+<p>Маргинальное распределение — взгляд на одну величину с забытой другой. Условное — фиксируем значение одной и смотрим на другую. Для нормальной пары с корреляцией ρ среднее Y при известном X сидит на прямой, а разброс сужается.</p>
+<div class="formula">f(y | x) = f(x, y) / f(x),   E[Y | X = x] = ρx,   σ(Y | X = x) = √(1 − ρ²)</div>
+<h2>Попробуйте</h2>
+<p>Облако — пары (X, Y). Выберите срез по X: справа сплошная кривая — распределение Y внутри среза, пунктир — общее. При ρ = 0 они совпадают: X ничего не говорит про Y. Чем сильнее связь, тем уже срез: знание X сужает неопределённость о Y.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Линия средних в срезах — это ${link('regression', 'регрессия')}. Сила связи одним числом — ${link('correlation', 'корреляция')}, а её более общий вариант без допущения о линейности — ${xlink('h', 'mi', 'взаимная информация')}.</p>`,
+    viz: vizJoint,
+  },
+  correlation: {
+    title: 'Корреляция', parent: 'dependencies',
+    body: () => `
+<p class="lead">Корреляция — число от −1 до 1, которое измеряет, насколько точки ложатся на одну линию (Пирсон) или на монотонную кривую (Спирмен).</p>
+<div class="formula">r = Cov(X, Y) / (σₓ σᵧ),   Спирмен — тот же r, посчитанный по рангам</div>
+<h2>Попробуйте</h2>
+<p>Двигайте точки и переключайте расстановки. На «монотонной кривой» связь точная, но не прямая: Спирмен около 1, Пирсон заметно меньше. На «прямой и выбросе» одна точка сильно роняет Пирсона, а Спирмен реагирует слабее. На «параболе» связь полная, а оба коэффициента около нуля: корреляция ловит только монотонную зависимость.</p>
+<!--viz-->
+<h2>Чего корреляция не говорит</h2>
+<p>Нулевая корреляция — не независимость, а высокая — не причинность, см. ${link('causation', 'причинность')}.</p>
+<h2>Где пригодится</h2>
+<p>Квадрат r — доля разброса, объяснённая ${link('regression', 'прямой регрессии')}. Для нелинейных связей подходит ${xlink('h', 'mi', 'взаимная информация')}.</p>`,
+    viz: vizCorrelation,
+  },
+  causation: {
+    title: 'Причинность', parent: 'dependencies',
+    body: () => `
+<p class="lead">Корреляция не говорит, что X вызывает Y: общей причиной обеих величин может быть третья — конфаундер.</p>
+<h2>Идея</h2>
+<p>Когда мы лишь наблюдаем, связь X и Y смешана с влиянием общей причины Z: в жаркие дни больше мороженого и больше утонувших, но мороженое тут ни при чём. Если значения X назначать случайно, как в A/B-тесте, связь с Z обрывается, и остаётся только эффект самого X.</p>
+<h2>Попробуйте</h2>
+<p>В режиме «Наблюдаем» оставьте истинное влияние нулевым: связь в облаке всё равно есть. Поправка на Z (пунктир) возвращает правильный ответ, но лишь когда Z известен и измерен. В режиме «Назначаем X случайно» оба наклона совпадают с истиной без всякой поправки.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Это причина, по которой ${xlink('f', 'hypotheses', 'A/B-тесты')} сравнивают случайно разделённые группы, а не «тех, кто сам выбрал». Оценить наклон с поправкой помогает ${link('regression', 'регрессия')}.</p>`,
+    viz: vizCausation,
+  },
+  regression: {
+    title: 'Регрессия', parent: 'dependencies',
+    body: () => `
+<p class="lead">Линейная регрессия подбирает прямую, которая в среднем ближе всего к точкам: минимизирует сумму квадратов вертикальных отклонений (метод наименьших квадратов).</p>
+<div class="formula">ŷ = a + b·x,   b = Cov(x, y) / Var(x),   R² = 1 − SSE / SST</div>
+<p>Наклон связан с корреляцией: b = r · σᵧ / σₓ. А R² — доля разброса Y, которую прямая объясняет.</p>
+<h2>Попробуйте</h2>
+<p>Сплошная линия — МНК. Подберите свою прямую ползунками: сумма квадратов остатков у неё не может быть меньше, чем у МНК. Нажмите «Как у МНК», и пунктир сольётся со сплошной. Потом двигайте точки: прямая следует за ними, особенно за крайними.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Прямая — это линия ${link('joint', 'условных средних')} при линейной связи. Наклон описывает связь, но не причину, см. ${link('causation', 'причинность')}.</p>`,
+    viz: vizRegression,
+  },
+};
+mountSection({ proto: 'g', notes: NOTES, order: ['dependencies', 'joint', 'correlation', 'causation', 'regression'] });
+</script>
+</body>
+</html>

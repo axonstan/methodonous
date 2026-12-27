@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип H: раздел «Теория информации»</title>
+<link rel="stylesheet" href="../stats-kit.css">
+</head>
+<body>
+<div class="draft">Прототип H — черновик на согласование. Тексты и визуализации раздела «Теория информации» предложены, на сайт не добавлены. Формулы тут простым текстом, на сайте будет KaTeX.</div>
+<div class="layout"><nav class="tree" id="tree" aria-label="Темы"></nav><main id="main"></main></div>
+<script src="../stats-kit.js"></script>
+<script>
+const log2 = Math.log2;
+const normalize = (w) => { const s = sum(w); return s ? w.map((x) => x / s) : w.map(() => 1 / w.length); };
+const entropy = (p) => -sum(p.map((x) => (x > 0 ? x * log2(x) : 0)));
+const bits = (x) => (Number.isFinite(x) ? fmt(x, 3) : '∞');
+/** Huffman code lengths for probabilities (zero-probability symbols get no code). */
+function huffman(p) {
+  let nodes = p.map((x, i) => ({ w: x, leaves: [i] })).filter((n) => n.w > 0);
+  const len = p.map(() => 0);
+  if (nodes.length < 2) return len;
+  while (nodes.length > 1) { nodes.sort((a, b) => a.w - b.w); const [a, b] = nodes.splice(0, 2); [...a.leaves, ...b.leaves].forEach((i) => len[i]++); nodes.push({ w: a.w + b.w, leaves: [...a.leaves, ...b.leaves] }); }
+  return len;
+}
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+
+/** Энтропия и код Хаффмана. */
+function vizEntropy() {
+  const PRESETS = { uni: [1, 1, 1, 1, 1], skew: [8, 4, 2, 1, 1], sure: [30, 1, 0, 0, 0] };
+  let w = PRESETS.skew.slice();
+  const box = plotBox('plot', W, H, 'Вероятности исходов и длины кодов'), svg = box.firstElementChild, read = readout(), sliders = [];
+  function draw() {
+    const p = normalize(w), len = huffman(p), h = entropy(p), avg = sum(p.map((x, i) => x * len[i])), sc = scale(-0.7, 4.7, 0, 1, W, H, { l: 40, r: 14, t: 22, b: 52 });
+    svg.innerHTML = yAxis(sc, [0, 0.5, 1], (v) => pct(v, 0)) + `<line class="axis" x1="40" x2="${W - 14}" y1="${H - 52}" y2="${H - 52}"/>` + barsSvg(sc, [0, 1, 2, 3, 4], p, (sc.px(1) - sc.px(0)) * 0.6, 'hist') +
+      p.map((x, i) => `<text class="note" x="${sc.px(i)}" y="${sc.py(x) - 6}" text-anchor="middle">${pct(x, 0)}</text><text class="lab" x="${sc.px(i)}" y="${H - 34}" text-anchor="middle">${LETTERS[i]}</text><text class="lab" x="${sc.px(i)}" y="${H - 18}" text-anchor="middle">${len[i] ? `код ${len[i]} бит` : '—'}</text>`).join('');
+    setRead(read, [['Энтропия H', `${fmt(h, 3)} бит`], ['Максимум log₂5', `${fmt(log2(5), 3)} бит`], ['Средняя длина кода Хаффмана', `${fmt(avg, 3)} бит`], ['Лишнее над энтропией', `${fmt(avg - h, 3)} бит`]]);
+  }
+  draw();
+  const rows = LETTERS.map((l, i) => { const r = range(`Вес ${l}`, 0, 30, 1, w[i], (v) => { w[i] = v; draw(); }); sliders.push(r); return r; });
+  const preset = (k) => () => { w = PRESETS[k].slice(); rows.forEach((r, i) => { r.querySelector('input').value = w[i]; r.querySelector('output').textContent = w[i]; }); draw(); };
+  return figure('Пять исходов с настраиваемыми вероятностями', box, el('div', { class: 'row' }, 'Расстановка:', button('равномерно', preset('uni')), button('перекос', preset('skew')), button('почти наверняка A', preset('sure'))), el('div', { class: 'ctls' }, ...rows), read,
+    el('p', { class: 'hint' }, 'Веса автоматически превращаются в вероятности. Частые исходы получают короткие коды, редкие — длинные.'));
+}
+
+/** KL-дивергенция и перекрёстная энтропия. */
+function vizKL() {
+  const PS = { bell: [1, 4, 6, 4, 1], uni: [1, 1, 1, 1, 1], two: [5, 2, 0.5, 2, 5] };
+  let pk = 'bell', q = [1, 1, 1, 1, 1];
+  const box = plotBox('plot', W, H, 'Реальное P и модель Q'), svg = box.firstElementChild, read = readout();
+  const kl = (p, r) => sum(p.map((x, i) => (x > 0 ? (r[i] > 0 ? x * log2(x / r[i]) : Infinity) : 0)));
+  function draw() {
+    const p = normalize(PS[pk]), qq = normalize(q), ymax = Math.max(...p, ...qq) * 1.2, sc = scale(-0.7, 4.7, 0, ymax, W, H, { l: 40, r: 14, t: 14, b: 40 });
+    svg.innerHTML = yAxis(sc, steps(0, ymax, ymax > 0.5 ? 0.2 : 0.1), (v) => pct(v, 0)) + `<line class="axis" x1="40" x2="${W - 14}" y1="${H - 40}" y2="${H - 40}"/>` +
+      barsSvg(sc, [0, 1, 2, 3, 4], p, (sc.px(1) - sc.px(0)) * 0.6, 'hist') + barsSvg(sc, [0, 1, 2, 3, 4], qq, (sc.px(1) - sc.px(0)) * 0.6, 'theory') + LETTERS.map((l, i) => `<text class="lab" x="${sc.px(i)}" y="${H - 22}" text-anchor="middle">${l}</text>`).join('');
+    const ce = -sum(p.map((x, i) => (x > 0 ? (qq[i] > 0 ? x * log2(qq[i]) : -Infinity) : 0)));
+    setRead(read, [['Энтропия H(P)', `${fmt(entropy(p), 3)} бит`], ['Перекрёстная энтропия H(P, Q)', `${bits(ce)} бит`], ['KL(P ‖ Q) = H(P, Q) − H(P)', `${bits(kl(p, qq))} бит`], ['KL(Q ‖ P)', `${bits(kl(qq, p))} бит`]]);
+  }
+  draw();
+  const rows = LETTERS.map((l, i) => range(`Вес Q для ${l}`, 0, 10, 0.5, q[i], (v) => { q[i] = v; draw(); }));
+  return figure('Сколько бит теряем, кодируя по неверной модели', el('div', { class: 'row' }, 'Реальное P:', seg([['bell', 'колокол'], ['uni', 'равномерное'], ['two', 'два горба']], pk, (k) => { pk = k; draw(); })), box, el('div', { class: 'ctls' }, ...rows), read,
+    el('p', { class: 'hint' }, 'Закрашено — реальное P, пунктир — модель Q. Обнулите вес Q там, где у P есть масса: KL станет бесконечной.'));
+}
+
+/** Взаимная информация: зависимость без корреляции. */
+function vizMI() {
+  const XS = [-1, 0, 1], YS = [0, 1, 2];
+  const PATTERNS = { diag: [[0, 0, 0], [0, 1, 0], [0, 0, 1]].map(() => null), };
+  // pattern[xi] = yi that X determines
+  const MAP = { diag: [0, 1, 2], sq: [1, 0, 1] };
+  let kind = 'sq', t = 0.9;
+  const box = plotBox('plot', W, 300, 'Совместное распределение X и Y'), svg = box.firstElementChild, read = readout();
+  function joint() {
+    const px = [1 / 3, 1 / 3, 1 / 3], py = [0, 0, 0]; MAP[kind].forEach((y) => { py[y] += 1 / 3; });
+    return XS.map((_, i) => YS.map((_, j) => (1 - t) * px[i] * py[j] + t * (MAP[kind][i] === j ? 1 / 3 : 0)));
+  }
+  function draw() {
+    const J = joint(), pX = XS.map((_, i) => sum(J[i])), pY = YS.map((_, j) => sum(XS.map((_, i) => J[i][j])));
+    let mi = 0; XS.forEach((_, i) => YS.forEach((_, j) => { if (J[i][j] > 1e-12) mi += J[i][j] * log2(J[i][j] / (pX[i] * pY[j])); }));
+    const ex = sum(XS.map((x, i) => x * pX[i])), ey = sum(YS.map((y, j) => y * pY[j])), cov = sum(XS.flatMap((x, i) => YS.map((y, j) => J[i][j] * (x - ex) * (y - ey))));
+    const vx = sum(XS.map((x, i) => pX[i] * (x - ex) ** 2)), vy = sum(YS.map((y, j) => pY[j] * (y - ey) ** 2)), r = vx && vy ? cov / Math.sqrt(vx * vy) : 0;
+    const X0 = 200, Y0 = 20, CW = 110, CH = 76;
+    svg.innerHTML = XS.flatMap((x, i) => YS.map((y, j) => { const cx = X0 + i * CW, cy = Y0 + (2 - j) * CH, p = J[i][j]; return `<rect x="${cx}" y="${cy}" width="${CW - 6}" height="${CH - 6}" rx="6" fill="var(--text)" fill-opacity="${(p / (1 / 3)) * 0.85}" stroke="var(--border)"/><text class="note" x="${cx + (CW - 6) / 2}" y="${cy + CH / 2}" text-anchor="middle" fill="${p > 0.17 ? 'var(--bg)' : 'var(--text)'}" style="fill:${p > 0.17 ? 'var(--bg)' : 'var(--text)'}">${pct(p, 1)}</text>`; })).join('') +
+      XS.map((x, i) => `<text class="lab" x="${X0 + i * CW + (CW - 6) / 2}" y="${Y0 + 3 * CH + 10}" text-anchor="middle">X = ${x}</text>`).join('') + YS.map((y, j) => `<text class="lab" x="${X0 - 10}" y="${Y0 + (2 - j) * CH + CH / 2}" text-anchor="end">Y = ${y}</text>`).join('');
+    setRead(read, [['Взаимная информация I(X; Y)', `${fmt(mi, 3)} бит`], ['Корреляция Пирсона', fmt(r, 2)], ['H(X)', `${fmt(entropy(pX), 3)} бит`], ['H(Y)', `${fmt(entropy(pY), 3)} бит`]]);
+  }
+  draw();
+  return figure('X равновероятно −1, 0, 1; Y связано с X через правило', el('div', { class: 'row' }, seg([['sq', 'Y = X²'], ['diag', 'Y = X + 1']], kind, (k) => { kind = k; draw(); })), box,
+    el('div', { class: 'ctls' }, range('Доля жёсткой связи', 0, 1, 0.05, t, (v) => { t = v; draw(); }, (v) => pct(v, 0))), read,
+    el('p', { class: 'hint' }, 'Ноль — полная независимость, единица — Y однозначно определяется X. Темнота клетки — вероятность пары.'));
+}
+
+const NOTES = {
+  information: {
+    title: 'Теория информации', section: true,
+    body: () => `
+<p class="lead">Теория информации измеряет неопределённость и связь в битах. Те же числа отвечают на практические вопросы: сколько в среднем нужно бит, чтобы записать исход; насколько одна модель отличается от другой; сколько одна величина рассказывает о другой.</p>
+<p>Раздел короткий: три понятия, каждое выводится из предыдущего. Опирается на ${xlink('d', 'rv', 'случайную величину')} и ${xlink('g', 'joint', 'совместные распределения')}.</p>`,
+    kids: [['entropy', 'Энтропия', 'мера неопределённости в битах'], ['kl', 'KL-дивергенция', 'цена неверной модели'], ['mi', 'Взаимная информация', 'сколько X говорит о Y']],
+  },
+  entropy: {
+    title: 'Энтропия', parent: 'information',
+    body: () => `
+<p class="lead">Энтропия — среднее число бит, которое нужно, чтобы назвать исход случайной величины. Это мера неопределённости.</p>
+<div class="formula">H = − Σ pᵢ · log₂ pᵢ</div>
+<h2>Идея</h2>
+<p>Чем ровнее распределение, тем труднее угадать исход: у равномерного энтропия максимальна и равна log₂ n. У почти определённого она близка к нулю. Энтропия — ещё и нижняя граница для размера записи: оптимальный код (Хаффмана) даёт среднюю длину не меньше H, но меньше H + 1.</p>
+<h2>Попробуйте</h2>
+<p>Меняйте веса исходов. Редкие исходы получают длинные коды, частые — короткие. Сравните строки «энтропия» и «средняя длина кода»: код всегда чуть длиннее или равен энтропии. «Почти наверняка A» даёт энтропию около нуля: сообщать почти нечего.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Сравнение двух распределений в битах — ${link('kl', 'KL-дивергенция')}. Деревья решений и классификаторы выбирают разбиения, уменьшающие энтропию ответа.</p>`,
+    viz: vizEntropy,
+  },
+  kl: {
+    title: 'KL-дивергенция', parent: 'information',
+    body: () => `
+<p class="lead">KL-дивергенция измеряет, насколько плохо модель Q описывает реальное распределение P: сколько лишних бит на исход мы платим, кодируя данные по Q вместо P.</p>
+<div class="formula">KL(P ‖ Q) = Σ pᵢ · log₂(pᵢ / qᵢ) = H(P, Q) − H(P)</div>
+<p>Здесь H(P, Q) — перекрёстная энтропия. KL неотрицательна, равна нулю только при Q = P и несимметрична: KL(P ‖ Q) и KL(Q ‖ P) — разные числа.</p>
+<h2>Попробуйте</h2>
+<p>Двигайте веса модели Q и подгоняйте их под P: KL падает до нуля. Сравните две строки KL: они расходятся. Обнулите вес Q там, где у P есть масса: KL уходит в бесконечность, потому что модель объявила невозможным то, что случается.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Максимизация ${xlink('e', 'likelihood', 'правдоподобия')} — то же, что минимизация KL между данными и моделью. Поэтому функция потерь «перекрёстная энтропия» в машинном обучении — это KL с точностью до константы.</p>`,
+    viz: vizKL,
+  },
+  mi: {
+    title: 'Взаимная информация', parent: 'information',
+    body: () => `
+<p class="lead">Взаимная информация — сколько бит о Y мы узнаём, узнав X (и наоборот). Равна нулю только когда величины независимы.</p>
+<div class="formula">I(X; Y) = KL( P(X, Y) ‖ P(X)·P(Y) ) = H(Y) − H(Y | X)</div>
+<h2>Попробуйте</h2>
+<p>Клетки — совместное распределение. Ползунок смешивает независимость с жёсткой связью. «Y = X + 1» при полной связи даёт корреляцию 1 и 1,58 бита информации. А «Y = X²» — главный сюрприз: корреляция равна нулю при любой доле связи, а информация положительна. Y полностью определяется X, но не монотонно, и корреляция этого не видит.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Мера связи, не привязанная к форме зависимости: отбор признаков, поиск нелинейных связей. Линейный и монотонный случай ловит ${xlink('g', 'correlation', 'корреляция')}, форму связи в целом показывает ${xlink('g', 'joint', 'совместное распределение')}, а определение выше — это ${link('kl', 'KL-дивергенция')} от независимости.</p>`,
+    viz: vizMI,
+  },
+};
+mountSection({ proto: 'h', notes: NOTES, order: ['information', 'entropy', 'kl', 'mi'] });
+</script>
+</body>
+</html>

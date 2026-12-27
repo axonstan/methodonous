@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип E: раздел «Оценивание»</title>
+<link rel="stylesheet" href="../stats-kit.css">
+</head>
+<body>
+<div class="draft">Прототип E — черновик на согласование. Тексты и визуализации раздела «Оценивание» предложены, на сайт не добавлены. Формулы тут простым текстом, на сайте будет KaTeX.</div>
+<div class="layout"><nav class="tree" id="tree" aria-label="Темы"></nav><main id="main"></main></div>
+<script src="../stats-kit.js"></script>
+<script>
+/** Свойства оценок: распределение оценки по многим выборкам. */
+function vizProperties() {
+  const MODES = {
+    varN: { t: 'Дисперсия: делим на n', truth: 1, est: (x) => variance(x, 0) },
+    varN1: { t: 'Дисперсия: делим на n−1', truth: 1, est: (x) => variance(x, 1) },
+    mean: { t: 'Центр: среднее', truth: 0, est: mean },
+    med: { t: 'Центр: медиана', truth: 0, est: median },
+  };
+  let key = 'varN', n = 5;
+  const R = 2000, box = plotBox('plot', W, H, 'Распределение оценки'), svg = box.firstElementChild, read = readout();
+  let vals = [];
+  const resample = () => { const m = MODES[key]; vals = Array.from({ length: R }, () => m.est(Array.from({ length: n }, randn))); };
+  function draw() {
+    const m = MODES[key], lo = Math.min(m.truth, quantile(vals, 0.005)), hi = Math.max(m.truth, quantile(vals, 0.995)), pad = (hi - lo) * 0.08;
+    const h = histogram(vals, lo - pad, hi + pad, 40), ymax = Math.max(...h.dens) * 1.15, sc = scale(lo - pad, hi + pad, 0, ymax);
+    const avg = mean(vals), bias = avg - m.truth, spread = sd(vals);
+    svg.innerHTML = xAxis(sc, steps(lo - pad, hi + pad, (hi - lo) > 3 ? 0.5 : (hi - lo) > 1 ? 0.25 : 0.1), (v) => fmt(v, 2)) + barsSvg(sc, h.centers, h.dens, sc.px(lo - pad + h.w) - sc.px(lo - pad) - 1, 'hist') +
+      `<line class="line" x1="${sc.px(m.truth)}" x2="${sc.px(m.truth)}" y1="${M.t}" y2="${H - M.b}"/><text class="note" x="${sc.px(m.truth) + 5}" y="${M.t + 10}">истина</text>` +
+      `<line class="line dash" x1="${sc.px(avg)}" x2="${sc.px(avg)}" y1="${M.t + 16}" y2="${H - M.b}"/><text class="lab" x="${sc.px(avg) + 5}" y="${M.t + 28}">среднее оценок</text>`;
+    setRead(read, [['Среднее оценок', fmt(avg, 3)], ['Смещение', fmt(bias, 3)], ['Разброс оценок', fmt(spread, 3)], ['Средний квадрат ошибки', fmt(bias * bias + spread * spread, 3)]]);
+  }
+  resample(); draw();
+  return figure('2000 выборок по n наблюдений из N(0, 1)',
+    el('div', { class: 'row' }, seg(Object.entries(MODES).map(([k, v]) => [k, v.t]), key, (k) => { key = k; resample(); draw(); })), box,
+    el('div', { class: 'ctls' }, range('Размер выборки n', 2, 60, 1, n, (v) => { n = v; resample(); draw(); })),
+    el('div', { class: 'row' }, button('Пересчитать', () => { resample(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Сплошная линия — истинное значение, пунктир — среднее всех оценок. Расстояние между ними и есть смещение.'));
+}
+
+/** Метод моментов для гамма-распределения. */
+function vizMoM() {
+  let k = 3, theta = 1, n = 60, xs = [];
+  const box = plotBox('plot', W, H, 'Выборка и подобранная кривая'), svg = box.firstElementChild, read = readout();
+  const resample = () => { xs = Array.from({ length: n }, () => randGamma(k, theta)); };
+  function draw() {
+    const m = mean(xs), v = variance(xs, 0), kh = (m * m) / v, th = v / m, xmax = (k + 4 * Math.sqrt(k)) * theta;
+    const h = histogram(xs, 0, xmax, 30), top = Math.max(...h.dens, ...grid(0, xmax, 100).map((x) => gammaPdf(x, k, theta))) * 1.15, sc = scale(0, xmax, 0, top);
+    svg.innerHTML = xAxis(sc, steps(0, xmax, xmax > 12 ? 2 : 1)) + barsSvg(sc, h.centers, h.dens, sc.px(h.w) - sc.px(0) - 1, 'hist') +
+      `<path class="curve" d="${linePath(grid(0.001, xmax, 200), (x) => gammaPdf(x, k, theta), sc)}"/><path class="curve dash" d="${linePath(grid(0.001, xmax, 200), (x) => gammaPdf(x, kh, th), sc)}"/>`;
+    setRead(read, [['Среднее выборки', fmt(m)], ['Дисперсия выборки', fmt(v)], ['Форма k: оценка', `${fmt(kh)} (истина ${k})`], ['Масштаб θ: оценка', `${fmt(th)} (истина ${fmt(theta, 1)})`]]);
+  }
+  resample(); draw();
+  return figure('Гамма-распределение с неизвестными k и θ',
+    box, el('div', { class: 'ctls' }, range('Истинная форма k', 1, 8, 1, k, (v) => { k = v; resample(); draw(); }), range('Истинный масштаб θ', 0.5, 2, 0.1, theta, (v) => { theta = v; resample(); draw(); }, (v) => fmt(v, 1)),
+      range('Размер выборки n', 10, 500, 10, n, (v) => { n = v; resample(); draw(); })),
+    el('div', { class: 'row' }, button('Новая выборка', () => { resample(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Столбцы — выборка, сплошная кривая — истинное распределение, пунктир — подобранное по среднему и дисперсии.'));
+}
+
+/** Правдоподобие для вероятности успеха. */
+function vizLikelihood() {
+  let pTrue = 0.3, n = 0, heads = 0, useLog = false;
+  const box = plotBox('plot', W, H, 'Правдоподобие'), svg = box.firstElementChild, read = readout();
+  const add = (k) => { for (let i = 0; i < k; i++) { n++; if (Math.random() < pTrue) heads++; } };
+  const reset = () => { n = 0; heads = 0; add(10); };
+  function draw() {
+    const ph = n ? heads / n : 0.5, ll = (p) => (n ? (heads ? heads * Math.log(p) : 0) + (n - heads ? (n - heads) * Math.log(1 - p) : 0) : 0);
+    const llmax = ll(Math.min(0.999, Math.max(0.001, ph))), f = (p) => (useLog ? Math.max(-8, ll(p) - llmax) : Math.exp(ll(p) - llmax));
+    const sc = scale(0, 1, useLog ? -8 : 0, useLog ? 0.4 : 1.1), xs = grid(0.002, 0.998, 400);
+    svg.innerHTML = xAxis(sc, steps(0, 1, 0.1), (v) => fmt(v, 1)) + yAxis(sc, useLog ? [-8, -6, -4, -2, 0] : [0, 0.5, 1], (v) => fmt(v, useLog ? 0 : 1)) +
+      `<path class="curve" d="${linePath(xs, f, sc)}"/>` +
+      `<line class="line dash" x1="${sc.px(pTrue)}" x2="${sc.px(pTrue)}" y1="${M.t}" y2="${H - M.b}"/><text class="lab" x="${sc.px(pTrue) + 4}" y="${M.t + 8}">истинная p</text>` +
+      (n ? `<line class="line" x1="${sc.px(ph)}" x2="${sc.px(ph)}" y1="${M.t + 14}" y2="${H - M.b}"/><text class="note" x="${sc.px(ph) + 4}" y="${M.t + 24}">p̂ = ${fmt(ph)}</text>` : '');
+    setRead(read, [['Бросков n', n], ['Орлов', heads], ['Оценка p̂ = k/n', n ? fmt(ph, 3) : '—'], ['Типичная ошибка √(p̂(1−p̂)/n)', n ? fmt(Math.sqrt(ph * (1 - ph) / n), 3) : '—']]);
+  }
+  reset(); draw();
+  const more = (k) => button('+' + k, () => { add(k); draw(); });
+  return figure('Монета с неизвестной p', el('div', { class: 'row' }, seg([['lin', 'Правдоподобие'], ['log', 'Логарифм правдоподобия']], 'lin', (k) => { useLog = k === 'log'; draw(); })), box,
+    el('div', { class: 'ctls' }, range('Скрытая вероятность орла', 0.05, 0.95, 0.05, pTrue, (v) => { pTrue = v; reset(); draw(); }, (v) => fmt(v))),
+    el('div', { class: 'row' }, more(1), more(10), more(100), button('Сначала', () => { reset(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Кривая показывает, насколько правдоподобно каждое значение p при уже выпавших бросках (высота максимума приведена к 1).'));
+}
+
+/** Информация Фишера: крутизна логарифма правдоподобия для среднего нормального. */
+function vizFisher() {
+  let n = 10, sigma = 1;
+  const box = plotBox('plot', W, H, 'Логарифмы правдоподобия'), svg = box.firstElementChild, read = readout();
+  let peaks = [];
+  const resample = () => { peaks = Array.from({ length: 400 }, () => mean(Array.from({ length: n }, () => sigma * randn()))); };
+  function draw() {
+    const sc = scale(-3, 3, -8, 0.6), info = n / (sigma * sigma), se = 1 / Math.sqrt(info);
+    const curves = peaks.slice(0, 20).map((m) => `<path class="path" d="${linePath(grid(-3, 3, 150), (x) => Math.max(-8, (-info * (x - m) ** 2) / 2), sc)}"/>`).join('');
+    svg.innerHTML = `<rect class="band" x="${sc.px(-se)}" y="${M.t}" width="${sc.px(se) - sc.px(-se)}" height="${H - M.t - M.b}"/>` + xAxis(sc, steps(-3, 3, 1)) + yAxis(sc, [-8, -6, -4, -2, 0], (v) => fmt(v, 0)) + curves +
+      peaks.slice(0, 20).map((m) => `<circle class="dotp" cx="${sc.px(m)}" cy="${sc.py(0)}" r="3.2"/>`).join('') +
+      `<line class="line dash" x1="${sc.px(0)}" x2="${sc.px(0)}" y1="${M.t}" y2="${H - M.b}"/><text class="note" x="${sc.px(0) + 5}" y="${M.t + 10}">истина μ = 0</text>`;
+    setRead(read, [['Информация I = n/σ²', fmt(info)], ['Предел 1/√I', fmt(se, 3)], ['Разброс максимумов', fmt(sd(peaks), 3)]]);
+  }
+  resample(); draw();
+  return figure('20 выборок: каждая даёт свою кривую правдоподобия',
+    box, el('div', { class: 'ctls' }, range('Размер выборки n', 1, 100, 1, n, (v) => { n = v; resample(); draw(); }), range('Шум σ', 0.5, 2, 0.1, sigma, (v) => { sigma = v; resample(); draw(); }, (v) => fmt(v, 1))),
+    el('div', { class: 'row' }, button('Новые выборки', () => { resample(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Кривые — логарифм правдоподобия среднего (максимум сдвинут в ноль), точки — их максимумы. Полоса — ±1/√I.'));
+}
+
+/** Доверительные интервалы: покрытие. */
+function vizCI() {
+  let n = 5, level = 0.95, hits = 0, total = 0, rows = [];
+  const ROWS = 40, box = plotBox('plot', W, 330, 'Доверительные интервалы'), svg = box.firstElementChild, read = readout();
+  function batch() {
+    const tc = tCritical(n - 1, 1 - level);
+    rows = Array.from({ length: ROWS }, () => { const x = Array.from({ length: n }, randn), m = mean(x), half = (tc * sd(x)) / Math.sqrt(n); return { lo: m - half, hi: m + half, m, ok: m - half <= 0 && 0 <= m + half }; });
+    hits += rows.filter((r) => r.ok).length; total += ROWS;
+  }
+  const reset = () => { hits = 0; total = 0; batch(); };
+  function draw() {
+    const sc = scale(-3, 3, 0, ROWS, W, 330, { l: 20, r: 14, t: 10, b: 28 });
+    svg.innerHTML = xAxis({ px: sc.px }, steps(-3, 3, 1), String, 330).replace(/class="axis" x1="40"/, 'class="axis" x1="20"') +
+      rows.map((r, i) => { const y = 14 + (i * 288) / ROWS, a = Math.max(-3, r.lo), b = Math.min(3, r.hi); return `<line class="${r.ok ? 'ok' : 'bad miss'}" x1="${sc.px(a)}" x2="${sc.px(b)}" y1="${y}" y2="${y}"/><circle class="dotp" cx="${sc.px(Math.max(-3, Math.min(3, r.m)))}" cy="${y}" r="2.2"/>`; }).join('') +
+      `<line class="line dash" x1="${sc.px(0)}" x2="${sc.px(0)}" y1="6" y2="302"/>`;
+    const k = rows.filter((r) => r.ok).length;
+    setRead(read, [['Накрыли в этих 40', `${k} из ${ROWS}`], ['Накрыли за всё время', `${hits} из ${total} (${pct(hits / total)})`], ['Заявленный уровень', pct(level, 0)]]);
+  }
+  reset(); draw();
+  return figure('Интервалы для среднего по n наблюдениям из N(0, 1)',
+    el('div', { class: 'row' }, seg([[0.8, '80%'], [0.9, '90%'], [0.95, '95%'], [0.99, '99%']], level, (k) => { level = k; reset(); draw(); })), box,
+    el('div', { class: 'ctls' }, range('Размер выборки n', 2, 50, 1, n, (v) => { n = v; reset(); draw(); })),
+    el('div', { class: 'row' }, button('Ещё 40 интервалов', () => { batch(); draw(); }), button('Сначала', () => { reset(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Вертикальная линия — истинное среднее. Жирные пунктирные интервалы его не накрыли.'));
+}
+
+/** Бутстреп. */
+function vizBootstrap() {
+  const STATS = { mean: ['Среднее', mean], median: ['Медиана', median], sd: ['Стандартное отклонение', (x) => sd(x)] };
+  let key = 'median', data = [], boot = [];
+  const N = 25, B = 2000, strip = plotBox('plot', W, 90, 'Выборка'), hist = plotBox('plot', W, H, 'Бутстреп-распределение'), read = readout();
+  const sv = strip.firstElementChild, hv = hist.firstElementChild;
+  const newData = () => { data = Array.from({ length: N }, () => randExp(1)); };
+  const resample = () => { const f = STATS[key][1]; boot = Array.from({ length: B }, () => f(Array.from({ length: N }, () => data[Math.floor(Math.random() * N)]))); };
+  function draw() {
+    const f = STATS[key][1], obs = f(data), lo = quantile(boot, 0.025), hi = quantile(boot, 0.975), xs = scale(0, 5, 0, 1, W, 90, { l: M.l, r: M.r, t: 8, b: 24 });
+    sv.innerHTML = `<line class="axis" x1="${M.l}" x2="${W - M.r}" y1="66" y2="66"/>` + steps(0, 5, 1).map((v) => `<text class="lab" x="${xs.px(v)}" y="82" text-anchor="middle">${v}</text>`).join('') +
+      data.map((x, i) => `<circle class="dotp" cx="${xs.px(Math.min(5, x))}" cy="${58 - (i % 4) * 11}" r="3.6"/>`).join('') + `<text class="lab" x="${M.l}" y="12">выборка из ${N} наблюдений</text>`;
+    const a = Math.min(...boot), b = Math.max(...boot), pad = (b - a) * 0.05, h = histogram(boot, a - pad, b + pad, 40), sc = scale(a - pad, b + pad, 0, Math.max(...h.dens) * 1.15);
+    hv.innerHTML = `<rect class="band" x="${sc.px(lo)}" y="${M.t}" width="${sc.px(hi) - sc.px(lo)}" height="${H - M.t - M.b}"/>` + xAxis(sc, steps(a - pad, b + pad, b - a > 2 ? 0.5 : b - a > 0.8 ? 0.2 : 0.1), (v) => fmt(v, 1)) +
+      barsSvg(sc, h.centers, h.dens, sc.px(a - pad + h.w) - sc.px(a - pad) - 1, 'hist') + `<line class="line" x1="${sc.px(obs)}" x2="${sc.px(obs)}" y1="${M.t}" y2="${H - M.b}"/><text class="note" x="${sc.px(obs) + 5}" y="${M.t + 10}">по выборке</text>`;
+    setRead(read, [[STATS[key][0] + ' по выборке', fmt(obs, 3)], ['Погрешность (разброс ресэмплов)', fmt(sd(boot), 3)], ['95% интервал', `${fmt(lo, 2)} … ${fmt(hi, 2)}`]]);
+  }
+  newData(); resample(); draw();
+  return figure('Ресэмплинг с возвращением, 2000 повторов',
+    el('div', { class: 'row' }, seg(Object.entries(STATS).map(([k, v]) => [k, v[0]]), key, (k) => { key = k; resample(); draw(); })), strip, hist,
+    el('div', { class: 'row' }, button('Новая выборка', () => { newData(); resample(); draw(); }), button('Новые 2000 ресэмплов', () => { resample(); draw(); })), read,
+    el('p', { class: 'hint' }, 'Полоса — центральные 95% значений статистики по ресэмплам.'));
+}
+
+const NOTES = {
+  estimation: {
+    title: 'Оценивание', section: true,
+    body: () => `
+<p class="lead">Оценивание отвечает на два вопроса: как по выборке назвать неизвестное число в генеральной совокупности и как честно сказать, насколько мы можем ошибаться.</p>
+<p>Раздел идёт от вопроса «какая оценка хороша» к двум способам её получить (моменты и правдоподобие), к пределу точности и к двум способам указать погрешность: доверительным интервалом и бутстрепом. Опирается на ${xlink('d', 'lln', 'закон больших чисел')} и ${xlink('d', 'clt', 'ЦПТ')}.</p>`,
+    kids: [['properties', 'Свойства оценок', 'смещение, состоятельность, эффективность'], ['mom', 'Метод моментов', 'приравнять выборочные моменты к теоретическим'],
+      ['likelihood', 'Правдоподобие', 'параметр, при котором данные вероятнее всего'], ['fisher', 'Информация Фишера', 'предел точности оценки'],
+      ['ci', 'Доверительный интервал', 'диапазон, который накрывает истину в заданной доле случаев'], ['bootstrap', 'Бутстреп', 'погрешность через пересэмплирование']],
+  },
+  properties: {
+    title: 'Свойства оценок', parent: 'estimation',
+    body: () => `
+<p class="lead">Оценка — функция от выборки, которая приближает неизвестный параметр. Сама она случайна: на другой выборке будет другая.</p>
+<h2>Что значит «хорошая»</h2>
+<table>
+<tr><th>Свойство</th><th>Смысл</th></tr>
+<tr><td>Несмещённость</td><td>в среднем по выборкам оценка попадает в истинное значение</td></tr>
+<tr><td>Состоятельность</td><td>с ростом n оценка сходится к истине (это ${xlink('d', 'lln', 'закон больших чисел')} для оценок)</td></tr>
+<tr><td>Эффективность</td><td>среди несмещённых у неё наименьший разброс</td></tr>
+</table>
+<div class="formula">средний квадрат ошибки = смещение² + дисперсия</div>
+<p>Иногда небольшое смещение окупается меньшим разбросом, поэтому смотрят на сумму.</p>
+<h2>Попробуйте</h2>
+<p>Дисперсию, поделённую на n, систематически занижают: смещение равно (n − 1)/n от истины, особенно заметное при малых n. Деление на n − 1 его убирает. Для центра нормального распределения сравните среднее и медиану: обе несмещённые, но разброс медианы примерно в 1,25 раза больше, то есть она менее эффективна.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Две системы получения оценок: ${link('mom', 'моменты')} и ${link('likelihood', 'правдоподобие')}. Насколько хорошей вообще может быть оценка, говорит ${link('fisher', 'информация Фишера')}.</p>`,
+    viz: vizProperties,
+  },
+  mom: {
+    title: 'Метод моментов', parent: 'estimation',
+    body: () => `
+<p class="lead">Приравниваем теоретические ${xlink('d', 'moments', 'моменты')} распределения к выборочным и решаем уравнения относительно параметров.</p>
+<h2>Идея</h2>
+<p>Для гамма-распределения с формой k и масштабом θ среднее равно kθ, а дисперсия kθ². Два уравнения — две неизвестные: подставляем выборочные среднее и дисперсию и решаем.</p>
+<div class="formula">k̂ = x̄² / s²,   θ̂ = s² / x̄</div>
+<h2>Попробуйте</h2>
+<p>Задайте истинные k и θ и смотрите, как пунктирная кривая, подобранная по двум числам, ложится на истинную. На малой выборке она заметно промахивается, на большой совпадает.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Метод простой и быстрый, подходит как стартовое приближение. Чаще точнее, но сложнее в вычислении ${link('likelihood', 'метод максимального правдоподобия')}.</p>`,
+    viz: vizMoM,
+  },
+  likelihood: {
+    title: 'Правдоподобие', parent: 'estimation',
+    body: () => `
+<p class="lead">Правдоподобие показывает, насколько вероятны именно эти данные при каждом значении параметра. Оценка максимального правдоподобия — значение, при котором данные вероятнее всего.</p>
+<div class="formula">L(p) = pᵏ (1 − p)ⁿ⁻ᵏ,   p̂ = k / n</div>
+<h2>Попробуйте</h2>
+<p>Подбрасывайте монету с неизвестной p. Кривая — правдоподобие каждого значения p. После нескольких бросков она широкая: многим значениям p данные не противоречат. С ростом n пик сужается и ползёт к истинной p. Переключитесь на логарифм: его удобнее считать, и вблизи максимума он похож на параболу.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Крутизна пика — это ${link('fisher', 'информация Фишера')}: она определяет ширину ${link('ci', 'доверительного интервала')}. Оценки максимального правдоподобия при больших n почти эффективны.</p>`,
+    viz: vizLikelihood,
+  },
+  fisher: {
+    title: 'Информация Фишера', parent: 'estimation',
+    body: () => `
+<p class="lead">Информация Фишера измеряет, насколько круто спадает логарифм правдоподобия вокруг максимума. Чем круче пик, тем точнее можно определить параметр.</p>
+<div class="formula">I(θ) = −E[ℓ″(θ)],   Var(θ̂) ≥ 1 / I(θ)</div>
+<p>Неравенство справа называют границей Рао — Крамера: никакая несмещённая оценка не бывает точнее. Для среднего нормального распределения I = n/σ², и граница для дисперсии оценки равна σ²/n.</p>
+<h2>Попробуйте</h2>
+<p>Каждая кривая — логарифм правдоподобия по одной выборке. Максимумы разбросаны, а крутизна у всех одна. Полоса — ±1/√I. Разброс максимумов (число в таблице) совпадает с 1/√I: среднее для нормального достигает границы.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Больше информации означает узкий интервал и меньший минимально обнаруживаемый эффект, см. ${xlink('f', 'power', 'мощность и MDE')}. Информация растёт линейно по n, поэтому точность растёт как √n.</p>`,
+    viz: vizFisher,
+  },
+  ci: {
+    title: 'Доверительный интервал', parent: 'estimation',
+    body: () => `
+<p class="lead">Доверительный интервал — диапазон, построенный так, что при многократном повторении эксперимента он накрывает истинное значение в заданной доле случаев.</p>
+<h2>Что уровень значит</h2>
+<p>95% — свойство процедуры, а не конкретного интервала. Про уже построенный интервал нельзя сказать «параметр внутри с вероятностью 95%»: он либо внутри, либо нет. Верно другое: 95% интервалов, построенных так, накроют истину.</p>
+<div class="formula">x̄ ± t* · s / √n</div>
+<h2>Попробуйте</h2>
+<p>Каждая линия — интервал по новой выборке. Нажимайте «ещё» и следите, как накопленная доля сходится к заявленному уровню. При n = 3 интервалы широкие: множитель Стьюдента большой. Поднимите уровень до 99%: промахов станет меньше, но интервалы шире.</p>
+<!--viz-->
+<h2>Где пригодится</h2>
+<p>Множитель t* берётся из ${xlink('d', 'student', 'распределения Стьюдента')}, а нормальность среднего обеспечивает ${xlink('d', 'clt', 'ЦПТ')}. Когда формулы нет, погрешность даёт ${link('bootstrap', 'бутстреп')}.</p>`,
+    viz: vizCI,
+  },
+  bootstrap: {
+    title: 'Бутстреп', parent: 'estimation',
+    body: () => `
+<p class="lead">Бутстреп оценивает погрешность без формулы: многократно перевыбираем из самой выборки с возвращением и смотрим, как скачет статистика.</p>
+<h2>Идея</h2>
+<p>Выборка — наше лучшее представление о генеральной совокупности. Берём из неё n значений с повторами, считаем статистику, повторяем тысячи раз. Разброс результатов и есть оценка погрешности.</p>
+<h2>Попробуйте</h2>
+<p>Выборка из 25 значений скошенного распределения. Выберите статистику: у медианы и стандартного отклонения нет простой формулы погрешности, а бутстреп считает её так же, как для среднего. Пунктир — 95% интервал по перцентилям.</p>
+<!--viz-->
+<h2>Ограничение</h2>
+<p>Бутстреп не лечит малую или нерепрезентативную выборку: он честно размножит её недостатки.</p>
+<h2>Где пригодится</h2>
+<p>Там, где аналитическая формула неудобна: квантили, ${xlink('f', 'ratio', 'ratio-метрики')}, сложные функции от метрик.</p>`,
+    viz: vizBootstrap,
+  },
+};
+mountSection({ proto: 'e', notes: NOTES, order: ['estimation', 'properties', 'mom', 'likelihood', 'fisher', 'ci', 'bootstrap'] });
+</script>
+</body>
+</html>
