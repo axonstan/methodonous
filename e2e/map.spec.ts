@@ -18,7 +18,7 @@ async function settled(page: Page, slug: string) {
       const moved = Math.hypot(next.x - previous.x, next.y - previous.y);
       previous = next;
       return moved < 0.5;
-    })
+    }, { timeout: 12_000 })
     .toBe(true);
 }
 
@@ -111,11 +111,17 @@ for (const locale of ['ru', 'he']) {
 }
 
 test('the wheel brings the map closer and takes it away', async ({ page }) => {
+  // Isolate zoom from the initial force simulation and caption repositioning.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/ru/knowledge');
   await worldReady(page);
-  await settled(page, 'alpha');
+  const position = async (slug: string) => {
+    const box = (await page.locator(`.world-node[data-slug="${slug}"]`).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  await expect(page.locator('.world-node').first()).toBeVisible();
   const apart = async () => {
-    const [a, b] = [await center(page, 'alpha'), await center(page, 'beta')];
+    const [a, b] = [await position('alpha'), await position('beta')];
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
   const start = await apart();

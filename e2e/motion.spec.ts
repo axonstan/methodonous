@@ -1,11 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
 import { worldReady } from './helpers';
 
-/** Counts WebGL draw calls, to see whether the world is being drawn. */
+/** Counts map frames and WebGL draw calls, to see whether the world is being drawn. */
 async function countDraws(page: Page) {
   await page.addInitScript(() => {
     const counter = window as unknown as { draws: number };
     counter.draws = 0;
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+      if (this.canvas.classList.contains('map-drawing')) counter.draws++;
+      clear.apply(this, args);
+    };
     for (const name of ['drawArrays', 'drawElements'] as const) {
       const original = WebGL2RenderingContext.prototype[name] as (...args: unknown[]) => void;
       WebGL2RenderingContext.prototype[name] = function (this: WebGL2RenderingContext, ...args: unknown[]) {

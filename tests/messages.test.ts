@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { checkMessages } from '@/i18n/check';
-import { notesDir as tree } from './helpers/notes.ts';
+import { note, notesDir as tree } from './helpers/notes.ts';
 
 const dict = (value: object) => JSON.stringify(value);
 const full = {
@@ -57,4 +57,34 @@ test('the build check exits with an error when a string is missing', () => {
   const run = () =>
     execFileSync(process.execPath, [script, root], { stdio: 'pipe', env: { ...process.env, SITE_LANGUAGES: 'ru,en' } });
   expect(run).toThrow(/en.*nav\.map/s);
+});
+
+test('only fixture builds omit unused visualizations and still check translated notes', () => {
+  const script = fileURLToPath(new URL('../scripts/check-messages.ts', import.meta.url));
+  const fixture = 'e2e/fixtures/content';
+  const root = tree({
+    ...full,
+    [fixture + '/demo.md']: note('Тема'),
+    [fixture + '/demo.en.md']: note('Topic', '```viz\nid: derivative\n```'),
+    'src/viz/derivative/messages/ru.json': dict({ step: 'Шаг' }),
+    'src/viz/mean/messages/ru.json': dict({ plot: 'График' }),
+    'src/scenes/globe/messages/ru.json': dict({ flat: 'Карта' }),
+    'messages/en.json': dict({ title: 'Site' }),
+  });
+  const errors = (dir: string) => {
+    try {
+      execFileSync(process.execPath, [script, root], {
+        stdio: 'pipe', env: { ...process.env, SITE_LANGUAGES: 'ru,en', CONTENT_DIR: dir },
+      });
+    } catch (error) {
+      return (error as { stderr: Buffer }).stderr.toString();
+    }
+    throw new Error('Expected missing translations');
+  };
+  const report = errors(fixture);
+  expect(report).toContain('nav.map');
+  expect(report).toContain('src/scenes/globe');
+  expect(report).toContain('src/viz/derivative');
+  expect(report).not.toContain('src/viz/mean');
+  expect(errors('content/notes')).toContain('src/viz/mean');
 });

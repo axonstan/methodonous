@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Playwright probes both Caddy builds on loopback, even when the shell uses a proxy.
+process.env.no_proxy = [process.env.no_proxy || process.env.NO_PROXY, '127.0.0.1'].filter(Boolean).join(',');
+
 export default defineConfig({
   testDir: 'e2e',
   testIgnore: 'fixtures/**',
