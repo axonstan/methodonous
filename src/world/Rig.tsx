@@ -82,8 +82,10 @@ export function Rig({
       if (view.kind === 'map') ({ x, y } = sheet);
     }
 
-    // Keep the home perspective for the dust independently of the graph's zoom.
-    const cloudDistance = view.kind === 'home' ? pose.position[2] - pose.target[2] : homeDistance(size.width / size.height);
+    // Move through the dust more slowly than the graph to preserve depth.
+    const dustZoom = view.kind === 'map' || view.kind === 'focus' ? zoom : 1;
+    const cloudDistance =
+      view.kind === 'home' ? pose.position[2] - pose.target[2] : homeDistance(size.width / size.height) / Math.sqrt(dustZoom);
     const state = (current.current ??= {
       position: new Vector3(...pose.position),
       target: new Vector3(...pose.target),
