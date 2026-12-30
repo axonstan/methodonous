@@ -26,6 +26,6 @@ npm run test:e2e                       # e2e по готовой сборке з
 | Визуализации | `src/viz/<id>/`, список в `src/viz/ids.ts` и `registry.ts` |
 | Сцены | `src/scenes/<id>/`, список в `src/scenes/registry.ts` и `src/content/scenes.ts` |
 | 3D-мир и карта | `src/world/` |
-| Выкат | [docs/deploy.md](docs/deploy.md) |
+| GitHub Pages, проверки и откат | [docs/deploy.md](docs/deploy.md) |
 
 `prototypes/` это черновики для проверки идей: в сборку, lint и тесты они не входят.

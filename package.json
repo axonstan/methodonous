@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:pages": "PAGES_BUILD=1 npm run build && node scripts/prepare-pages.ts",
     "lint": "eslint . && next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
