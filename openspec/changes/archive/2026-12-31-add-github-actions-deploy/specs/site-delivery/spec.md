@@ -31,9 +31,14 @@ GitHub Actions SHALL проверять стиль, типы, unit-тесты и
 - **WHEN** посетитель открывает /knowledge или обновляет /ru/knowledge/
 - **THEN** открывается русская страница знаний
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: Свой сервер и HTTPS`
+- TO: `### Requirement: GitHub Pages и HTTPS`
+
 ## MODIFIED Requirements
 
-### Requirement: Свой сервер и HTTPS
+### Requirement: GitHub Pages и HTTPS
 Сайт SHALL публиковаться на GitHub Pages на домене methodonous.anatoly.tatar с принудительным HTTPS без отдельного сервера автора.
 
 #### Scenario: Заход по HTTP
