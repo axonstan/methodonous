@@ -82,10 +82,7 @@ export function Rig({
       if (view.kind === 'map') ({ x, y } = sheet);
     }
 
-    // Move through the dust more slowly than the graph to preserve depth.
-    const dustZoom = view.kind === 'map' || view.kind === 'focus' ? zoom : 1;
-    const cloudDistance =
-      view.kind === 'home' ? pose.position[2] - pose.target[2] : homeDistance(size.width / size.height) / Math.sqrt(dustZoom);
+    const cloudDistance = view.kind === 'home' ? pose.position[2] - pose.target[2] : homeDistance(size.width / size.height);
     const state = (current.current ??= {
       position: new Vector3(...pose.position),
       target: new Vector3(...pose.target),
@@ -107,10 +104,12 @@ export function Rig({
       size.width, size.height, state.x + (pan?.x ?? 0), state.y + (pan?.y ?? 0), size.width, size.height,
     );
 
+    // Ease view transitions, but apply the graph's zoom in the same frame.
     state.cloudDistance += (cloudDistance - state.cloudDistance) * k;
+    const dustZoom = view.kind === 'map' || view.kind === 'focus' ? zoom : 1;
     const group = cloud.current!;
     group.position.copy(camera.position);
-    group.position.z -= state.cloudDistance;
+    group.position.z -= state.cloudDistance / Math.sqrt(dustZoom);
     group.quaternion.copy(orientation.current);
     if (!still && view.kind === 'map') dustPoints.current!.rotation.y -= Math.min(delta, 0.05) * 0.02;
   });
