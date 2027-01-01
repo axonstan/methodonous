@@ -1,4 +1,4 @@
-# SITE_ADDRESS is a domain in production (Caddy then gets certificates and
+# SITE_ADDRESS is a domain for HTTPS (Caddy then gets certificates and
 # redirects HTTP to HTTPS) and ":80" locally.
 {
 	admin off

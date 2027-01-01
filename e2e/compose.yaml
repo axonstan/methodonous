@@ -1,4 +1,4 @@
-# Serves the two test builds with the same Caddyfile as production.
+# Serves the two test builds with the same Caddyfile as the local Docker image.
 name: methodonous-e2e
 
 x-caddy: &caddy
